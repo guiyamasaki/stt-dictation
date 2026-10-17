@@ -7,8 +7,8 @@
 |---|---|---|---|
 | 1 | **Documento** | ✅ **concluído** | Está escrito o que o app é, o que faz, o que não faz, e as decisões com o porquê. Nome mantido: **STT Dictation** |
 | 2 | **Plano** | 🟡 **em andamento** | Está escrito como se executa: arquitetura, etapas de trabalho, riscos, testes, critérios de aceite |
-| 3 | **Código** | 🟡 **em andamento — E1 feita e revertida** | O plano implementado e testado no ambiente de desenvolvimento |
-| 4 | **Produção** | ⚪ pendente | `.exe` empacotado, instalador, aviso sobre a v1 antiga, instruções de uso, publicado no git |
+| 3 | **Código** | 🟡 **em andamento** — E1 revertida · E2 concluída · E7 concluída | O plano implementado e testado no ambiente de desenvolvimento |
+| 4 | **Produção** | ⚪ pendente | `.exe` empacotado, instalador e aviso sobre a v1 antiga |
 
 ## Nota honesta sobre a ordem
 
@@ -57,6 +57,50 @@ log do app mostrando os ajustes preservados (`F4`, bipe 500 Hz a 5%, sem Enter, 
 fechando na hora); autostart sempre com **uma única** entrada; e o microfone liberando em menos
 de 0,3 s depois de soltar a tecla.
 
+## E2 — CONCLUÍDA (interface gráfica e assistente)
+
+- **Janela de Configurações** em 4 abas (Ditado · Áudio · Chave da API · Sistema), ligada ao app pela
+  thread principal do Tk, com a bandeja pedindo por fila. Trocar a tecla, testar o bipe, testar a
+  chave e escolher o microfone funcionam de dentro dela.
+- **Assistente de primeira execução** em 4 passos (boas-vindas → tecla → chave → teste no Bloco de
+  Notas), que abre sozinho quando não há chave configurada — é o que o notebook vai usar.
+- **Aparência virou opção**: automático (segue o Windows), escuro ou claro, com troca na hora; o
+  cabeçalho da janela acompanha (API do DWM). Virou o parâmetro nº 19.
+- **Estilo centralizado** em `ui/estilo.py`; a guia dos parâmetros saiu da aba e virou botão.
+- Erros dentro da interface passam a ir para o log — com `pythonw` o `stderr` some.
+
+## Defeito corrigido (privacidade)
+
+O log gravava **o texto de cada ditado em texto puro** — foram encontradas 15 frases do usuário no
+arquivo, contradizendo a decisão de manter o histórico desligado por privacidade. Agora o log
+registra apenas o tamanho (`transcrito: 42 caracteres`) e o log antigo foi apagado.
+
+## E7 — CONCLUÍDA (repositório privado)
+
+- Repositório: **https://github.com/guiyamasaki/stt-dictation** — privado.
+- Branch padrão `main`; **37 arquivos** no primeiro commit; **nenhum segredo versionado**.
+- Identidade dos commits: `Guilherme Yamasaki <40041158+guiyamasaki@users.noreply.github.com>`
+  (endereço nôno-reply do GitHub — não expõe e-mail pessoal).
+- Autenticação pelo `gh` (código de dispositivo) e o `gh` configurado como auxiliar de credencial
+  do git.
+- `README.md`, `requirements.txt` e `requirements-dev.txt` entraram no primeiro commit.
+
+## Próximos passos — E3 (robustez)
+
+O que a investigação do código apontou, em ordem de importância:
+
+| # | Item | Por quê |
+|---|---|---|
+| 1 | Ajuste de DPI | no notebook (tela HiDPI) a janela sai borrada |
+| 2 | Notificação na bandeja quando falha | hoje só o texitinho do ícone muda; "sem internet" e "chave recusada" ficam invisíveis |
+| 3 | Mensagens de erro específicas | "falha ao transcrever" não distingue rede caindo de chave inválida |
+| 4 | Versão do app visível (aba Sistema) | hoje só aparece no `--diagnostico` |
+| 5 | **Modo portátil de verdade** | o `.zip` ainda gravaria em `%APPDATA%`; precisa de um marcador `portatil.txt` ao lado do executável |
+| 6 | Botão de testar o microfone (medidor de nível) | resolve o suporte "não grava nada" para quem receber o app |
+| 7 | `pyproject.toml` + limpar os 73 apontamentos do ruff | padronização — nenhum deles é erro real |
+
+Depois da E3: **E4** (empacotamento automático) e **E5/E6** (instalador e teste no notebook).
+
 ## Pendências conhecidas (foram para o plano)
 
 1. ~~**`--windowed` + Anaconda**~~ **RESOLVIDO e verificado.** Faltavam 6 DLLs que o PyInstaller
@@ -65,9 +109,8 @@ de 0,3 s depois de soltar a tecla.
    congelado roda com **todas** as bibliotecas OK, inclusive a janela do Tk. Tamanho medido:
    **74 MB** (versão em pasta). Precisa virar rotina do script de build — ou trocar o Python de
    compilação, que é uma das decisões a tomar no plano.
-2. **Interface gráfica**: escrita (protótipo da janela de Configurações), ainda não testada a fundo
-   nem ligada ao assistente de primeira execução.
-3. **Assistente de primeira execução** ilustrado: não existe ainda.
-4. **Instalador Inno Setup + portátil .zip**: não existem ainda.
+2. ~~**Interface gráfica**~~ **FEITA na E2**.
+3. ~~**Assistente de primeira execução**~~ **FEITO na E2**.
+4. **Instalador Inno Setup + portátil .zip**: não existem ainda (E4/E5).
 5. **Limpeza/migração da v1** no notebook: não existe ainda.
-6. **Git privado**: repositório local pronto para o primeiro commit; falta a conta/autenticação.
+6. ~~**Git privado**~~ **FEITO na E7** — repositório privado no ar com 37 arquivos.
