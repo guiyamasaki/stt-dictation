@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+
+# Build
+build/
+dist/
+*.spec.bak
+
+# Segredos e dados locais (NUNCA versionar)
+key.bin
+*.key
+groq_key.txt
+key.txt
+.env
+
+# Saidas de teste
+*.wav
+*.log
+out/

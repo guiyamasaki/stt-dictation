@@ -1,0 +1,445 @@
+"""Janela de configuracoes do STT Dictation.
+
+POC com tkinter + sv-ttk (tema moderno do Windows 11). Tudo fica dentro do app:
+ate o guia dos parametros e uma aba, nao um arquivo solto.
+
+Regra de thread: tkinter SO pode ser tocado na thread principal. A bandeja roda
+em outra thread e pede a janela atraves de uma fila que a thread principal le
+com `after()`.
+"""
+from __future__ import annotations
+
+import logging
+import threading
+import tkinter as tk
+import webbrowser
+from tkinter import messagebox, scrolledtext, ttk
+
+from .. import audio, config as cfg_mod, config_doc, paths, secrets_store
+from . import estilo
+
+log = logging.getLogger(__name__)
+
+URL_CHAVES = "https://console.groq.com/keys"
+PADRAO_MIC = "(padrão do Windows)"
+
+IDIOMAS = {
+    "Português (Brasil)": "pt",
+    "Detectar sozinho": "",
+    "Inglês": "en",
+    "Espanhol": "es",
+}
+MODELOS_ROTULO = {
+    "Turbo — mais rápido (recomendado)": "whisper-large-v3-turbo",
+    "Large v3 — mais preciso": "whisper-large-v3",
+}
+TEMAS = {
+    "Automático (segue o Windows)": "auto",
+    "Escuro": "dark",
+    "Claro": "light",
+}
+MODOS_ROTULO = {
+    "paste": "Só colar o texto",
+    "paste_enter": "Colar e apertar Enter",
+    "copy_only": "Só copiar (eu colo na mão)",
+}
+
+
+class JanelaConfig(tk.Toplevel):
+    """A janela de configuracoes em si."""
+
+    def __init__(self, master: tk.Tk, app) -> None:
+        super().__init__(master)
+        self.app = app
+        self.cfg = app.cfg
+        self.title("STT Dictation — Configurações")
+        self.resizable(False, False)
+        self.protocol("WM_DELETE_WINDOW", self.fechar)
+
+        self._construir_estilo()
+        self._construir()
+        self.carregar_dos_dados()
+        self._centralizar()
+
+    # ── estilo ───────────────────────────────────────────────────────────
+    def _construir_estilo(self) -> None:
+        estilo.aplicar(self, self.app.cfg.theme)
+
+    def _centralizar(self) -> None:
+        self.update_idletasks()
+        largura, altura = self.winfo_width(), self.winfo_height()
+        x = (self.winfo_screenwidth() - largura) // 2
+        y = (self.winfo_screenheight() - altura) // 3
+        self.geometry(f"+{x}+{y}")
+
+    def fechar(self) -> None:
+        log.info("janela de configuracoes fechada")
+        self.destroy()
+
+    # ── construcao ───────────────────────────────────────────────────────
+    def _construir(self) -> None:
+        self.abas = ttk.Notebook(self)
+        self.abas.pack(fill="both", expand=True, padx=10, pady=(10, 0))
+        self._aba_ditado()
+        self._aba_audio()
+        self._aba_chave()
+        self._aba_sistema()
+
+        rodape = ttk.Frame(self, padding=(12, 10))
+        rodape.pack(fill="x")
+        ttk.Button(rodape, text="Restaurar padrões", command=self.restaurar_padroes).pack(side="left")
+        self.status = ttk.Label(rodape, text="", foreground=estilo.VERDE)
+        self.status.pack(side="left", padx=12)
+        ttk.Button(rodape, text="Salvar", style="Accent.TButton",
+                   command=self.salvar).pack(side="right")
+        ttk.Button(rodape, text="Cancelar", command=self.fechar).pack(side="right", padx=(0, 8))
+
+    def _linha(self, pai, rotulo: str, ajuda: str = "") -> ttk.Frame:
+        quadro = ttk.Frame(pai)
+        quadro.pack(fill="x", pady=(6, 0))
+        ttk.Label(quadro, text=rotulo, width=22, anchor="w").pack(side="left")
+        return quadro
+
+    def _ajuda(self, pai, texto: str) -> None:
+        ttk.Label(pai, text=texto, foreground=estilo.CINZA, wraplength=520,
+                  justify="left").pack(fill="x", pady=(0, 4))
+
+    # ── aba 1: ditado ────────────────────────────────────────────────────
+    def _aba_ditado(self) -> None:
+        aba = ttk.Frame(self.abas, padding=14)
+        self.abas.add(aba, text="  Ditado  ")
+
+        linha = self._linha(aba, "Tecla para falar")
+        self.var_hotkey = tk.StringVar()
+        ttk.Entry(linha, textvariable=self.var_hotkey, width=18).pack(side="left")
+        self.botao_tecla = ttk.Button(linha, text="Trocar tecla…", command=self.capturar_tecla)
+        self.botao_tecla.pack(side="left", padx=8)
+        self._ajuda(aba, "Segure essa tecla para falar e solte quando terminar.")
+
+        ttk.Separator(aba).pack(fill="x", pady=10)
+        ttk.Label(aba, text="Depois de transcrever").pack(anchor="w")
+        self.var_modo = tk.StringVar()
+        for valor, rotulo in MODOS_ROTULO.items():
+            ttk.Radiobutton(aba, text=rotulo, value=valor, variable=self.var_modo).pack(anchor="w", pady=2)
+
+        ttk.Separator(aba).pack(fill="x", pady=10)
+        linha = self._linha(aba, "Idioma")
+        self.var_idioma = tk.StringVar()
+        ttk.Combobox(linha, textvariable=self.var_idioma, state="readonly",
+                     values=list(IDIOMAS), width=24).pack(side="left")
+        linha = self._linha(aba, "Modelo")
+        self.var_modelo = tk.StringVar()
+        ttk.Combobox(linha, textvariable=self.var_modelo, state="readonly",
+                     values=list(MODELOS_ROTULO), width=32).pack(side="left")
+
+        ttk.Separator(aba).pack(fill="x", pady=10)
+        ttk.Label(aba, text="Nomes próprios e jargões").pack(anchor="w")
+        self._ajuda(aba, "Escreva aqui os nomes que você usa muito (jogos, marcas, pessoas). "
+                         "Isso ajuda muito o Whisper a acertar.")
+        self.txt_contexto = tk.Text(aba, height=4, width=62, wrap="word")
+        self.txt_contexto.pack(fill="x")
+
+    # ── aba 2: audio ─────────────────────────────────────────────────────
+    def _aba_audio(self) -> None:
+        aba = ttk.Frame(self.abas, padding=14)
+        self.abas.add(aba, text="  Áudio  ")
+
+        linha = self._linha(aba, "Microfone")
+        self.var_mic = tk.StringVar()
+        self.combo_mic = ttk.Combobox(linha, textvariable=self.var_mic, state="readonly", width=40)
+        self.combo_mic.pack(side="left")
+        ttk.Button(linha, text="↻", width=3, command=self.recarregar_mics).pack(side="left", padx=6)
+
+        ttk.Separator(aba).pack(fill="x", pady=10)
+        self.var_beep = tk.BooleanVar()
+        ttk.Checkbutton(aba, text="Tocar um bipe quando o microfone começar a captar",
+                        variable=self.var_beep).pack(anchor="w")
+        self._ajuda(aba, "É o sinal de \"pode falar\": aperte a tecla, espere o bipe e só então comece a falar.")
+
+        linha = self._linha(aba, "Volume do bipe")
+        self.var_volume = tk.DoubleVar()
+        self.escala = ttk.Scale(linha, from_=0, to=100, variable=self.var_volume,
+                                command=lambda _=None: self._atualizar_volume())
+        self.escala.pack(side="left", fill="x", expand=True)
+        self.rotulo_volume = ttk.Label(linha, text="5%", width=6)
+        self.rotulo_volume.pack(side="left", padx=6)
+
+        linha = self._linha(aba, "Tom / duração")
+        self.var_tom = tk.IntVar()
+        ttk.Spinbox(linha, from_=200, to=2000, increment=50, width=7,
+                    textvariable=self.var_tom).pack(side="left")
+        ttk.Label(linha, text="Hz   ").pack(side="left")
+        self.var_ms = tk.IntVar()
+        ttk.Spinbox(linha, from_=20, to=500, increment=10, width=7,
+                    textvariable=self.var_ms).pack(side="left")
+        ttk.Label(linha, text=" ms").pack(side="left")
+        ttk.Button(linha, text="Testar bipe", command=self.testar_bipe).pack(side="left", padx=10)
+
+        ttk.Separator(aba).pack(fill="x", pady=10)
+        ttk.Label(aba, text="Microfone depois de soltar a tecla").pack(anchor="w")
+        self._ajuda(aba, "Deixe em 0 para fechar o microfone na hora — em headset Bluetooth isso "
+                         "devolve o áudio bom imediatamente. Valores acima de 0 deixam o ditado "
+                         "seguinte instantâneo, mas mantêm o áudio em modo de voz nesse tempo.")
+        linha = self._linha(aba, "Manter aberto por")
+        self.var_quente = tk.IntVar()
+        ttk.Spinbox(linha, from_=0, to=60, width=7, textvariable=self.var_quente).pack(side="left")
+        ttk.Label(linha, text=" segundos  (0 = fechar na hora)").pack(side="left")
+
+    # ── aba 3: chave ─────────────────────────────────────────────────────
+    def _aba_chave(self) -> None:
+        aba = ttk.Frame(self.abas, padding=14)
+        self.abas.add(aba, text="  Chave da API  ")
+
+        ttk.Label(aba, text="Sua chave da Groq").pack(anchor="w")
+        self._ajuda(aba, "Cada pessoa usa a própria chave. Ela fica guardada cifrada pelo Windows "
+                         "(Cofre/DPAPI) — nunca em arquivo de texto.")
+        linha = self._linha(aba, "Chave atual")
+        self.var_chave = tk.StringVar()
+        ttk.Entry(linha, textvariable=self.var_chave, width=34,
+                  state="readonly").pack(side="left")
+        ttk.Button(linha, text="Trocar chave…", command=self.trocar_chave).pack(side="left", padx=8)
+
+        linha = ttk.Frame(aba)
+        linha.pack(fill="x", pady=12)
+        ttk.Button(linha, text="Testar chave", command=self.testar_chave).pack(side="left")
+        self.rotulo_chave = ttk.Label(linha, text="", wraplength=380, justify="left")
+        self.rotulo_chave.pack(side="left", padx=10)
+
+        ttk.Separator(aba).pack(fill="x", pady=10)
+        ttk.Label(aba, text="Como conseguir a sua chave").pack(anchor="w")
+        passos = (
+            "1. Abra o site da Groq (botão abaixo) e crie uma conta grátis.\n"
+            "2. Entre em \"API Keys\" e clique em \"Create API Key\".\n"
+            "3. Copie a chave (começa com gsk_) — ela só aparece uma vez.\n"
+            "4. Clique em \"Trocar chave…\" aqui e cole."
+        )
+        ttk.Label(aba, text=passos, justify="left").pack(anchor="w", pady=(4, 8))
+        ttk.Button(aba, text="Abrir console.groq.com", command=lambda: webbrowser.open(URL_CHAVES)).pack(anchor="w")
+
+    # ── aba 4: sistema ───────────────────────────────────────────────────
+    def _aba_sistema(self) -> None:
+        aba = ttk.Frame(self.abas, padding=14)
+        self.abas.add(aba, text="  Sistema  ")
+
+        linha = self._linha(aba, "Aparência")
+        self.var_tema = tk.StringVar()
+        combo = ttk.Combobox(linha, textvariable=self.var_tema, state="readonly", width=30,
+                             values=list(TEMAS))
+        combo.pack(side="left")
+        combo.bind("<<ComboboxSelected>>", lambda _e: self._trocar_tema_na_hora())
+        self._ajuda(aba, "No automático, o app acompanha o tema do Windows.")
+
+        ttk.Separator(aba).pack(fill="x", pady=10)
+        self.var_autostart = tk.BooleanVar()
+        ttk.Checkbutton(aba, text="Iniciar junto com o Windows", variable=self.var_autostart).pack(anchor="w")
+        self.var_historico = tk.BooleanVar()
+        ttk.Checkbutton(aba, text="Guardar o histórico dos ditados", variable=self.var_historico).pack(anchor="w", pady=(4, 0))
+        self._ajuda(aba, "O histórico fica num arquivo na pasta de dados (desligado por padrão).")
+
+        ttk.Separator(aba).pack(fill="x", pady=10)
+        linha = ttk.Frame(aba)
+        linha.pack(fill="x", pady=(0, 4))
+        ttk.Button(linha, text="Abrir pasta de dados", command=self.app.abrir_pasta).pack(side="left")
+        ttk.Button(linha, text="Abrir log", command=self.app.abrir_log).pack(side="left", padx=8)
+        ttk.Button(linha, text="Rodar diagnóstico", command=self.rodar_diagnostico).pack(side="left")
+        ttk.Button(linha, text="Guia técnico dos parâmetros",
+                   command=self.mostrar_guia).pack(side="left", padx=8)
+
+    # ── valores ──────────────────────────────────────────────────────────
+    def carregar_dos_dados(self) -> None:
+        c = self.cfg
+        self.var_hotkey.set(c.hotkey.upper())
+        self.var_modo.set(c.paste_mode if c.paste_mode in MODOS_ROTULO else "paste")
+        self.var_idioma.set(next((k for k, v in IDIOMAS.items() if v == c.language), "Português (Brasil)"))
+        self.var_modelo.set(next((k for k, v in MODELOS_ROTULO.items() if v == c.model),
+                                 "Turbo — mais rápido (recomendado)"))
+        self.txt_contexto.delete("1.0", "end")
+        self.txt_contexto.insert("1.0", c.context_prompt)
+
+        self.recarregar_mics()
+        self.var_beep.set(c.beep)
+        self.var_volume.set(round(c.beep_volume * 100))
+        self.rotulo_volume.configure(text=f"{round(c.beep_volume * 100)}%")
+        self.var_tom.set(c.beep_freq_hz)
+        self.var_ms.set(c.beep_ms)
+        self.var_quente.set(c.warm_seconds)
+
+        self.var_chave.set(secrets_store.mascarar(secrets_store.ler_chave()))
+        self.var_autostart.set(c.start_with_windows)
+        self.var_historico.set(c.save_history)
+        self.var_tema.set(next((k for k, v in TEMAS.items() if v == c.theme),
+                               "Automático (segue o Windows)"))
+
+    def recarregar_mics(self) -> None:
+        nomes = [PADRAO_MIC]
+        vistos = set()
+        for d in audio.listar_dispositivos():
+            if d.nome not in vistos:
+                vistos.add(d.nome)
+                nomes.append(d.nome)
+        self.combo_mic.configure(values=nomes)
+        atual = self.cfg.input_device.strip()
+        escolhido = next((n for n in nomes if atual and atual.lower() in n.lower()), PADRAO_MIC)
+        self.var_mic.set(escolhido)
+
+    def _atualizar_volume(self) -> None:
+        self.rotulo_volume.configure(text=f"{int(round(self.var_volume.get()))}%")
+
+    def _coletar(self) -> cfg_mod.Config:
+        mic = self.var_mic.get()
+        return self.cfg.com(
+            hotkey=self.var_hotkey.get(),
+            paste_mode=self.var_modo.get(),
+            language=IDIOMAS.get(self.var_idioma.get(), "pt"),
+            model=MODELOS_ROTULO.get(self.var_modelo.get(), cfg_mod.MODELOS[0]),
+            context_prompt=self.txt_contexto.get("1.0", "end").strip(),
+            input_device="" if mic == PADRAO_MIC else mic,
+            beep=bool(self.var_beep.get()),
+            beep_volume=int(round(self.var_volume.get())) / 100.0,
+            beep_freq_hz=int(self.var_tom.get()),
+            beep_ms=int(self.var_ms.get()),
+            warm_seconds=int(self.var_quente.get()),
+            theme=TEMAS.get(self.var_tema.get(), "auto"),
+            start_with_windows=bool(self.var_autostart.get()),
+            save_history=bool(self.var_historico.get()),
+        )
+
+    # ── acoes ────────────────────────────────────────────────────────────
+    def capturar_tecla(self) -> None:
+        """Desliga os atalhos, le a proxima tecla apertada e volta."""
+        import keyboard
+
+        self.botao_tecla.configure(text="Aperte a tecla…", state="disabled")
+        self.status.configure(text="", foreground=estilo.VERDE)
+
+        def _ler():
+            self.app.suspender_atalhos()
+            try:
+                tecla = keyboard.read_hotkey(suppress=False)
+            except Exception as e:
+                log.error("falha capturando a tecla: %s", e)
+                tecla = ""
+            finally:
+                self.app.retomar_atalhos()
+            self.after(0, lambda: self._tecla_capturada(tecla))
+
+        threading.Thread(target=_ler, daemon=True).start()
+
+    def _tecla_capturada(self, tecla: str) -> None:
+        self.botao_tecla.configure(text="Trocar tecla…", state="normal")
+        if not tecla:
+            self.status.configure(text="não consegui ler a tecla", foreground=estilo.VERMELHO)
+            return
+        from .. import hotkeys
+        ok, motivo = hotkeys.validar(tecla)
+        if not ok:
+            self.status.configure(text=motivo, foreground=estilo.VERMELHO)
+            return
+        self.var_hotkey.set(tecla.upper())
+        self.status.configure(text=f"tecla definida: {tecla.upper()}", foreground=estilo.VERDE)
+
+    def testar_bipe(self) -> None:
+        audio.beep(int(self.var_tom.get()), int(self.var_ms.get()),
+                   int(round(self.var_volume.get())) / 100.0)
+
+    def testar_chave(self) -> None:
+        self.rotulo_chave.configure(text="testando…", foreground=estilo.CINZA)
+
+        def _testar():
+            from .. import transcribe
+            chave = secrets_store.ler_chave()
+            ok, msg = transcribe.testar_chave(chave or "")
+            cor = estilo.VERDE if ok else estilo.VERMELHO
+            self.after(0, lambda: self.rotulo_chave.configure(text=msg, foreground=cor))
+
+        threading.Thread(target=_testar, daemon=True).start()
+
+    def trocar_chave(self) -> None:
+        """Pede a chave nova numa janelinha simples."""
+        janela = tk.Toplevel(self)
+        janela.title("Nova chave da Groq")
+        janela.resizable(False, False)
+        janela.transient(self)
+        janela.grab_set()
+        estilo.titulo_escuro(janela)
+        quadro = ttk.Frame(janela, padding=16)
+        quadro.pack(fill="both", expand=True)
+        ttk.Label(quadro, text="Cole a chave nova (começa com gsk_):").pack(anchor="w")
+        var = tk.StringVar()
+        entrada = ttk.Entry(quadro, textvariable=var, width=54, show="•")
+        entrada.pack(fill="x", pady=8)
+        entrada.focus_set()
+        aviso = ttk.Label(quadro, text="", foreground=estilo.VERMELHO)
+        aviso.pack(anchor="w")
+
+        def _salvar():
+            try:
+                secrets_store.salvar_chave(var.get())
+            except Exception as e:
+                aviso.configure(text=str(e))
+                return
+            from .. import transcribe
+            ok, msg = transcribe.testar_chave(secrets_store.ler_chave() or "")
+            self.var_chave.set(secrets_store.mascarar(secrets_store.ler_chave()))
+            self.rotulo_chave.configure(text=msg, foreground=estilo.VERDE if ok else estilo.VERMELHO)
+            self.app.chave = secrets_store.ler_chave()
+            janela.destroy()
+
+        botoes = ttk.Frame(quadro)
+        botoes.pack(fill="x", pady=(4, 0))
+        ttk.Button(botoes, text="Salvar", style="Accent.TButton", command=_salvar).pack(side="right")
+        ttk.Button(botoes, text="Cancelar", command=janela.destroy).pack(side="right", padx=8)
+
+    def _trocar_tema_na_hora(self) -> None:
+        """Troca a aparencia assim que voce escolhe, sem precisar salvar."""
+        escolhido = TEMAS.get(self.var_tema.get(), "auto")
+        real = estilo.aplicar(self, escolhido)
+        log.info("aparencia trocada na hora: %s (aplicado %s)", escolhido, real)
+
+    def mostrar_guia(self) -> None:
+        """Guia tecnico numa janela separada — nao precisa ficar exposto na aba."""
+        janela = tk.Toplevel(self)
+        janela.title("Guia técnico dos parâmetros")
+        janela.geometry("740x540")
+        estilo.titulo_escuro(janela, estilo.resolver(self.app.cfg.theme) == "dark")
+        caixa = scrolledtext.ScrolledText(janela, wrap="word")
+        caixa.pack(fill="both", expand=True)
+        caixa.insert("1.0", config_doc.gerar_markdown(self.app.cfg))
+        caixa.configure(state="disabled")
+
+    def rodar_diagnostico(self) -> None:
+        from ..app import diagnostico
+
+        def _rodar():
+            diagnostico()
+            caminho = paths.pasta_dados() / "diagnostico.txt"
+            texto = caminho.read_text(encoding="utf-8") if caminho.exists() else "(sem relatório)"
+            janela = tk.Toplevel(self)
+            janela.title("Diagnóstico")
+            janela.geometry("680x420")
+            estilo.titulo_escuro(janela)
+            caixa = scrolledtext.ScrolledText(janela, wrap="word")
+            caixa.pack(fill="both", expand=True)
+            caixa.insert("1.0", texto)
+            caixa.configure(state="disabled")
+
+        threading.Thread(target=_rodar, daemon=True).start()
+
+    def restaurar_padroes(self) -> None:
+        if not messagebox.askyesno("Restaurar padrões",
+                                   "Voltar todas as opções para o padrão de fábrica?"):
+            return
+        self.cfg = cfg_mod.Config()
+        self.carregar_dos_dados()
+        self.status.configure(text="padrões restaurados (clique em Salvar)", foreground=estilo.LARANJA)
+
+    def salvar(self) -> None:
+        novo = self._coletar()
+        try:
+            self.app.aplicar_config(novo)
+        except Exception as e:
+            log.exception("falha salvando a configuracao")
+            messagebox.showerror("Erro ao salvar", f"Não consegui salvar:\n{e}")
+            return
+        self.status.configure(text="salvo!", foreground=estilo.VERDE)
+        self.after(900, self.fechar)

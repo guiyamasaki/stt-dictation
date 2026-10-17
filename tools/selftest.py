@@ -1,0 +1,204 @@
+"""Auto-teste do nucleo do STT Dictation.
+
+Roda sem microfone e sem clicar em nada:
+    python tools/selftest.py
+    python tools/selftest.py --wav amostra.wav    # testa tambem a transcricao
+"""
+from __future__ import annotations
+
+import argparse
+import sys
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(RAIZ / "src"))
+
+from stt import audio, autostart, config, config_doc, history, hotkeys, inject, paths, secrets_store, single_instance, transcribe  # noqa: E402
+
+FALHAS: list[str] = []
+
+
+def checar(nome: str, condicao: bool, detalhe: str = "") -> None:
+    marca = "OK  " if condicao else "FALHA"
+    print(f"[{marca}] {nome}" + (f" — {detalhe}" if detalhe else ""))
+    if not condicao:
+        FALHAS.append(nome)
+
+
+def teste_config() -> None:
+    print("\n== config ==")
+    with tempfile.TemporaryDirectory() as td:
+        caminho = Path(td) / "config.json"
+        padrao = config.Config.carregar(caminho)
+        checar("config ausente usa padroes", padrao.hotkey == "f4" and padrao.paste_mode == "paste")
+
+        nova = padrao.com(hotkey=" F4 ", paste_mode="paste_enter", context_prompt="KCD, Roblox")
+        nova.salvar(caminho)
+        relida = config.Config.carregar(caminho)
+        checar("round-trip salva e le", relida.hotkey == "f4" and relida.paste_mode == "paste_enter",
+               f"hotkey={relida.hotkey} modo={relida.paste_mode}")
+        checar("contexto preservado", relida.context_prompt == "KCD, Roblox")
+
+        caminho.write_text('{"hotkey":"ctrl+alt+d","paste_mode":"inventado","model":"xpto","campo_novo":1}')
+        tolerante = config.Config.carregar(caminho)
+        checar("valores invalidos viram padrao",
+               tolerante.paste_mode == "paste" and tolerante.model == config.MODELOS[0])
+        checar("hotkey combinada sobrevive", tolerante.hotkey == "ctrl+alt+d")
+
+        caminho.write_text("{isso nao e json")
+        quebrada = config.Config.carregar(caminho)
+        checar("json quebrado nao derruba o app", quebrada.hotkey == "f4")
+
+        checar("atomicidade: nao sobrou .tmp",
+               not list(Path(td).glob(".config-*.tmp")))
+
+    print("\n== documentacao dos parametros ==")
+    campos = config.documentacao()
+    sem_doc = [c["nome"] for c in campos if not c["doc"]]
+    checar("todo parametro tem explicacao", not sem_doc, f"{len(campos)} parametros"
+           + (f" | sem doc: {sem_doc}" if sem_doc else ""))
+    guia = config_doc.gerar_markdown(config.Config())
+    faltando = [c["nome"] for c in campos if f"`{c['nome']}`" not in guia]
+    checar("guia lista todos os parametros", not faltando, f"faltando: {faltando}" if faltando else "")
+    checar("guia tem receitas rapidas", "Receitas rápidas" in guia)
+    checar("guia nao mostra a chave da API", "gsk_" not in guia)
+
+
+def teste_cofre() -> None:
+    print("\n== cofre do Windows (DPAPI) ==")
+    segredo = "gsk_teste_1234567890abcdefghij"
+    blob = secrets_store.proteger(segredo)
+    checar("cifra e decifra", secrets_store.desproteger(blob) == segredo,
+           f"{len(blob)} bytes cifrados")
+    checar("blob nao contem o texto puro", segredo.encode() not in blob)
+    with tempfile.TemporaryDirectory() as td:
+        caminho = Path(td) / "key.bin"
+        secrets_store.salvar_chave(segredo, caminho)
+        checar("chave gravada e lida", secrets_store.ler_chave(caminho) == segredo)
+        checar("arquivo no disco esta cifrado", segredo.encode() not in caminho.read_bytes())
+        secrets_store.apagar_chave(caminho)
+        checar("chave apagada", not caminho.exists())
+    checar("mascara nao mostra a chave inteira",
+           "1234567890" not in secrets_store.mascarar(segredo), secrets_store.mascarar(segredo))
+    try:
+        secrets_store.salvar_chave("curta")
+        checar("recusa chave curta demais", False)
+    except ValueError:
+        checar("recusa chave curta demais", True)
+
+
+def teste_chave_instalada() -> None:
+    print("\n== chave que ja esta na maquina ==")
+    antiga = Path(r"C:\Users\gui_y\STTDictation\groq_key.txt")
+    if not antiga.exists():
+        checar("achei a chave antiga pra importar", False, str(antiga))
+        return
+    chave = antiga.read_text().strip()
+    ok, msg = transcribe.testar_chave(chave)
+    checar("chave antiga continua valida", ok, msg)
+
+
+def teste_audio() -> None:
+    print("\n== audio ==")
+    dispositivos = audio.listar_dispositivos()
+    checar("microfones listados", len(dispositivos) > 0, f"{len(dispositivos)} entradas")
+    for d in dispositivos[:6]:
+        print(f"        #{d.indice:<3} {d.rotulo()}")
+    checar("resolver por nome funciona", audio.resolver_dispositivo("QCY H3") is not None)
+    checar("nome inexistente cai no padrao", audio.resolver_dispositivo("mic-que-nao-existe") is None)
+    vazio = transcribe.para_wav(__import__("numpy").zeros(16000, dtype="float32"))
+    checar("WAV gerado com cabecalho certo", vazio.getvalue()[:4] == b"RIFF" and len(vazio.getvalue()) > 16000)
+
+
+def teste_hotkeys() -> None:
+    print("\n== teclas ==")
+    for boa in ("f4", "f2", "ctrl+alt+d", "ctrl+shift+space"):
+        ok, msg = hotkeys.validar(boa)
+        checar(f"aceita '{boa}'", ok, msg)
+    for ruim in ("", "tecla_que_nao_existe", "ctrl+"):
+        ok, _ = hotkeys.validar(ruim)
+        checar(f"recusa '{ruim}'", not ok)
+
+
+def teste_instancia_unica() -> None:
+    print("\n== instancia unica ==")
+    filho = subprocess.Popen([
+        sys.executable, "-c",
+        "import sys; sys.path.insert(0, r'%s');"
+        "from stt.single_instance import ja_esta_rodando;"
+        "print(ja_esta_rodando());"
+        "sys.stdout.flush();"
+        "import time; time.sleep(6)" % (RAIZ / "src"),
+    ], stdout=subprocess.PIPE, text=True)
+    time.sleep(2.5)
+    try:
+        checar("segunda copia e detectada", single_instance.ja_esta_rodando())
+    finally:
+        filho.kill()
+        filho.wait(timeout=5)
+
+
+def teste_autostart_estado() -> None:
+    print("\n== autostart ==")
+    print(f"        ativo agora: {autostart.esta_ativo()}")
+    print(f"        comando que seria usado: {autostart._comando()}")
+
+
+def teste_historico() -> None:
+    print("\n== historico ==")
+    with tempfile.TemporaryDirectory() as td:
+        caminho = Path(td) / "historico.txt"
+        history.registrar("primeira frase", "teste", caminho)
+        history.registrar("segunda frase", "teste", caminho)
+        ultimos = history.ultimos(10, caminho)
+        checar("grava e le historico", len(ultimos) == 2 and "segunda frase" in ultimos[-1])
+        checar("registrar vazio nao escreve", history.registrar("", "teste", caminho) is None and len(history.ultimos(50, caminho)) == 2)
+
+
+def teste_transcricao(caminho_wav: Path) -> None:
+    print(f"\n== transcricao real ({caminho_wav.name}) ==")
+    import wave
+    import numpy as np
+    with wave.open(str(caminho_wav), "rb") as w:
+        sr = w.getframerate()
+        dados = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).astype(np.float32) / 32767.0
+    print(f"        {len(dados) / sr:.1f}s @ {sr} Hz")
+    cfg = config.Config()
+    chave = secrets_store.ler_chave()
+    if not chave:
+        antiga = Path(r"C:\Users\gui_y\STTDictation\groq_key.txt")
+        chave = antiga.read_text().strip() if antiga.exists() else ""
+    texto = transcribe.transcrever(dados, cfg, chave)
+    checar("transcreveu algo", bool(texto), f'"{texto}"')
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--wav", type=Path, help="arquivo de fala pra testar a transcricao")
+    args = ap.parse_args()
+
+    print(f"Python: {sys.version.split()[0]}  |  pasta de dados: {paths.pasta_dados()}")
+    teste_config()
+    teste_cofre()
+    teste_chave_instalada()
+    teste_audio()
+    teste_hotkeys()
+    teste_historico()
+    teste_instancia_unica()
+    teste_autostart_estado()
+    if args.wav:
+        teste_transcricao(args.wav)
+
+    print("\n" + "=" * 60)
+    if FALHAS:
+        print(f"{len(FALHAS)} FALHA(S): " + ", ".join(FALHAS))
+        return 1
+    print("TUDO OK")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

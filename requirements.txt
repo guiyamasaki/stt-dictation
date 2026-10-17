@@ -1,0 +1,11 @@
+# Dependencias de execucao — o que o app precisa para rodar.
+# Instalar com:  .venv\Scripts\python.exe -m pip install -r requirements.txt
+
+groq==1.7.0            # cliente da API (Whisper na Groq)
+sounddevice==0.5.6     # captura do microfone (traz o PortAudio)
+numpy==2.5.4           # manipulacao do audio
+keyboard==0.13.5       # gancho global de teclado (a tecla de falar)
+pyperclip==1.11.0      # area de transferencia para colar o texto
+pystray==0.19.5        # icone na bandeja do sistema
+pillow==13.0.0         # imagens do icone
+sv_ttk==2.6.1          # tema moderno (Windows 11) para a interface
