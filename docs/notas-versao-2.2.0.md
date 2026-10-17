@@ -24,8 +24,9 @@ Lista curta funciona melhor que lista gigante.
 Aqui você escreve **regras**, uma por linha, no formato `errado = certo`:
 
 ```
+# Linha com # na frente fica DESLIGADA (é anotação)
 Dira = Jira
-Gira = Jira
+DGG = DigiAge
 de Giaji = DigiAge
 DGiaji = DigiAge
 Digi Age = DigiAge
@@ -41,8 +42,24 @@ Detalhes que evitam surpresa:
 - **Não liga para maiúsculas:** `DIRA`, `dira` e `Dira` viram `Jira`.
 - **Aceita duas palavras juntas:** `de Giaji = DigiAge`.
 - **Regras mais longas mandam primeiro**, para `de Giaji` vencer `Giaji` quando as duas existirem.
-- **`#` no começo da linha** é comentário, para você anotar por que criou a regra.
+- **`#` no começo da linha** é comentário — e serve para deixar uma regra **desligada** sem apagar.
 - Linha sem `=` é ignorada sem reclamar.
+
+### ⚠️ O cuidado que vale a pena entender
+
+Palavra inteira **não** é a mesma coisa que "sem risco". Uma regra como `Gira = Jira` tem um efeito
+colateral real: *"a rodinha **gira** e o **gira-gira** girou"* vira *"a rodinha **Jira** e o
+**Jira-Jira** girou"*. O app faz exatamente o que você mandou — ele não sabe distinguir a ferramenta
+do verbo.
+
+Foi o que aconteceu enquanto eu montava o seu exemplo: **eu tinha deixado `Gira = Jira` ligada por
+engano** e o teste com fala normal pegou. Agora ela está no seu arquivo **comentada**, pronta para
+ligar se o `Gira` da ferramenta aparecer mais que o verbo no seu dia a dia.
+
+Regra prática: **só crie regra para palavra que não existe em português normal.** `Dira`, `DGiaji`,
+`de Giaji` são seguros — nada mais no idioma se escreve assim. `Gira`, `gira` e `Dira`... bem, `Dira`
+também é um verbo ("dira" = dirá, do verbo dizer, em certas conjugações) — mas é raro o bastante para
+valer a pena.
 
 **Privacidade:** essa lista pode ter nome de cliente. Ela fica na sua configuração e **nunca vai para
 o log** — o log registra só "apliquei 2 correções", jamais o texto ou as palavras.
