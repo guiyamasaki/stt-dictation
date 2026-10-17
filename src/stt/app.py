@@ -132,7 +132,8 @@ class App:
                 log.warning("microfone com problema: %s", erro_microfone)
                 self.bandeja.estado("erro", "microfone indisponível")
                 self.bandeja.notificar("Não consegui abrir o microfone. Confira se o headset está "
-                                       "conectado e se está escolhido certo nas configurações.")
+                                       "conectado e escolhido nas configurações — depois é só apertar "
+                                       "a tecla de novo (não precisa reiniciar o app).")
                 return
             if not self.chave:
                 log.warning("ditado sem chave configurada — abra as configuracoes")

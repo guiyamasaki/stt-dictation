@@ -41,11 +41,8 @@ class Dispositivo:
 
 def listar_dispositivos() -> list[Dispositivo]:
     """Todos os microfones que o Windows expoe."""
-    padrao = None
-    try:
-        padrao = sd.default.device[0]
-    except Exception as exc:
-        log.debug("detalhe ignorado de proposito: %s", exc)
+    # microfone_padrao() consulta ao vivo e conserta a cache se ela tiver congelado
+    padrao = microfone_padrao()
     saida: list[Dispositivo] = []
     for i, d in enumerate(sd.query_devices()):
         if d.get("max_input_channels", 0) <= 0:
@@ -148,6 +145,56 @@ def beep(frequencia: int = 700, ms: int = 80, volume: float = 0.15) -> None:
     threading.Thread(target=_tocar, daemon=True).start()
 
 
+def microfone_padrao() -> int | None:
+    """Indice do microfone padrao do sistema, consultado AO VIVO.
+
+    O sounddevice guarda o padrao numa cache montada no momento do import. Quando o app
+    sobe antes do audio do Windows terminar de subir (caso classico: boot com headset
+    Bluetooth), essa cache fica com -1 — e -1 quer dizer "nenhum dispositivo" para o
+    PortAudio. A partir dali falha TUDO que usa o padrao: abrir o stream, o teste de
+    microfone e ate a consulta da lista. Aqui a gente le o valor vivo e conserta a cache.
+    """
+    try:
+        padrao = sd.default.device[0]
+    except Exception as e:
+        log.warning("nao consegui ler o microfone padrao: %s", e)
+        return None
+    if isinstance(padrao, int) and padrao >= 0:
+        return padrao
+
+    # cache invalida (-1 ou None): pergunta direto ao PortAudio, que responde na hora
+    try:
+        atual = int(sd.default._default_device[0])
+    except Exception as e:
+        log.warning("nao consegui consultar o microfone padrao no PortAudio: %s", e)
+        return None
+    if atual < 0:
+        return None
+    try:
+        # conserta entrada e saida de uma vez (as duas podem ter congelado em -1)
+        sd.default.device = [atual, int(sd.default._default_device[1])]
+        log.info("cache do microfone padrao estava invalida (%r); corrigida para %s",
+                 padrao, atual)
+    except Exception as e:
+        log.warning("nao consegui corrigir a cache do microfone padrao: %s", e)
+    return atual
+
+
+def recarregar_dispositivos() -> None:
+    """Faz o PortAudio reenumerar os dispositivos de audio.
+
+    Necessario quando o aparelho aparece DEPOIS do app subir (headset Bluetooth conectado
+    depois do boot): o PortAudio monta a lista uma vez e nao percebe sozinho. So pode ser
+    chamado quando nao existe stream aberto.
+    """
+    try:
+        sd._terminate()
+        sd._initialize()
+        log.info("lista de dispositivos de audio recarregada")
+    except Exception as e:
+        log.warning("nao consegui recarregar a lista de dispositivos de audio: %s", e)
+
+
 class Gravador:
     """Dono unico do stream de entrada.
 
@@ -206,20 +253,33 @@ class Gravador:
 
     # ── stream ───────────────────────────────────────────────────────────
     def _abrir_stream(self) -> bool:
-        try:
-            self._stream = sd.InputStream(
-                samplerate=self.sr, channels=1, dtype="float32",
-                blocksize=self._bloco, device=self.dispositivo,
-            )
-            self._stream.start()
-            self._erro = None
-            log.info("microfone aberto")
-            return True
-        except Exception as e:
-            self._erro = str(e)
-            self._stream = None
-            log.exception("nao consegui abrir o microfone")
-            return False
+        for tentativa in (1, 2):
+            dispositivo = self.dispositivo
+            if dispositivo is None:
+                # resolve SEMPRE na hora: "padrao do Windows" pode mudar (headset conectado
+                # depois do boot, ou outro aparelho escolhido no Windows)
+                dispositivo = microfone_padrao()
+            try:
+                self._stream = sd.InputStream(
+                    samplerate=self.sr, channels=1, dtype="float32",
+                    blocksize=self._bloco, device=dispositivo,
+                )
+                self._stream.start()
+                self._erro = None
+                log.info("microfone aberto (dispositivo=%s)",
+                         dispositivo if dispositivo is not None else "padrao do sistema")
+                return True
+            except Exception as e:
+                self._erro = str(e)
+                self._stream = None
+                if tentativa == 1:
+                    # pode ser lista velha do PortAudio: o aparelho pode ter aparecido agora
+                    log.info("nao abriu o microfone (%s); recarregando a lista e tentando de novo", e)
+                    recarregar_dispositivos()
+                    continue
+                log.exception("nao consegui abrir o microfone")
+                return False
+        return False
 
     def _fechar_stream(self) -> None:
         if self._stream is not None:

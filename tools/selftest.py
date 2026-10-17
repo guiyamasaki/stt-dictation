@@ -108,6 +108,31 @@ def teste_correcoes() -> None:
     checar("correcoes e' parametro documentado", "correcoes" in nomes)
 
 
+def teste_cache_microfone() -> None:
+    """A cache do padrao pode congelar em -1 (app sobe antes do Bluetooth) — tem que se virar.
+
+    Esse foi um defeito real: depois de reiniciar o PC, o app nao abria mais o microfone
+    e so voltava reiniciando. A causa era a cache do sounddevice com -1.
+    """
+    print("\n== cache do microfone padrao (o defeito do boot)")
+    antes = [audio.sd.default.device[0], audio.sd.default.device[1]]
+    try:
+        audio.sd.default.device = [-1, -1]
+        achado = audio.microfone_padrao()
+        checar("cache estragada (-1) e' consertada", achado is not None and achado >= 0,
+               f"devolveu {achado}")
+        checar("cache fica valida depois do conserto", audio.sd.default.device[0] >= 0,
+               f"ficou {audio.sd.default.device}")
+        checar("microfone padrao aponta pra um aparelho de entrada de verdade",
+               achado is None or any(
+                   d.indice == achado for d in audio.listar_dispositivos()))
+    finally:
+        try:
+            audio.sd.default.device = antes
+        except Exception:
+            audio.sd.default.device = [-1, -1]
+
+
 def teste_cofre() -> None:
     print("\n== cofre do Windows (DPAPI) ==")
     segredo = "gsk_teste_1234567890abcdefghij"
@@ -135,7 +160,11 @@ def teste_chave_instalada() -> None:
     print("\n== chave que ja esta na maquina ==")
     antiga = Path(r"C:\Users\gui_y\STTDictation\groq_key.txt")
     if not antiga.exists():
-        checar("achei a chave antiga pra importar", False, str(antiga))
+        # A pasta da v1 foi apagada de proposito (limpeza de seguranca: a chave estava em
+        # texto puro). Sem chave antiga, o que tem que valer e' a do Cofre do Windows.
+        # No notebook a pasta ainda existe, e o caminho de importacao continua valendo.
+        checar("v1 limpa: a chave vive no Cofre, nao em arquivo de texto",
+               secrets_store.tem_chave(), f"tem chave no Cofre: {secrets_store.tem_chave()}")
         return
     chave = antiga.read_text().strip()
     ok, msg = transcribe.testar_chave(chave)
@@ -227,6 +256,7 @@ def main() -> int:
     print(f"Python: {sys.version.split()[0]}  |  pasta de dados: {paths.pasta_dados()}")
     teste_config()
     teste_correcoes()
+    teste_cache_microfone()
     teste_cofre()
     teste_chave_instalada()
     teste_audio()

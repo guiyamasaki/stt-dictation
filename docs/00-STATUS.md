@@ -198,6 +198,37 @@ Verificado: 8 checagens novas no autoteste (incluindo "não estraga gira / girou
 encanamento que roda o caminho real de processamento com transcrição simulada, provando que o texto
 que chega para colar é o corrigido.
 
+## 2.2.1 — CONCLUÍDA (o defeito do boot: microfone não abria)
+
+**Sintoma relatado pelo usuário**: depois de reiniciar o PC, o app avisava "Não consegui abrir o
+microfone" e não funcionava mais — só voltava reiniciando. O headset Bluetooth às vezes demora a
+conectar no boot, e a impressão era de que o app "não reconhecia o Bluetooth".
+
+**Causa**: o `sounddevice` guarda o dispositivo padrão numa **cache montada no momento do import**.
+O app sobe pelo autostart **antes** de o áudio do Windows terminar de subir; a cache congelou com
+`-1` — e `-1` quer dizer "nenhum dispositivo" para o PortAudio. A partir daí **todo** caminho que
+usa o padrão falha, inclusive a consulta da lista de dispositivos. O log mostrava
+`PortAudioError: Error querying device -1`.
+
+**Por que passava despercebido**: um processo novo (como o teste de microfone ou o autoteste) já
+pega o valor certo. Só o app *em execução* ficava quebrado, e só depois de um boot com o Bluetooth
+atrasado — por isso não apareceu em nenhum teste anterior.
+
+**Conserto** (três camadas):
+
+1. `microfone_padrao()` consulta o valor **vivo** (`sd.default._default_device`) e **conserta a
+   cache** quando ela está inválida, deixando isso no log.
+2. `_abrir_stream()` resolve o dispositivo **a cada tentativa** (nunca confia em valor cacheado) e,
+   ao falhar, **recarrega a lista do PortAudio** (`_terminate`/`_initialize`) e tenta de novo — é
+   isso que faz o headset conectado **depois** do boot funcionar sem reiniciar o app.
+3. `listar_dispositivos()` passou a usar o padrão vivo, então a marcação "(padrão do Windows)" no
+   dropdown fica correta.
+
+**Verificação**: um teste que **reproduz o defeito** (força a cache para `-1` e confirma que abrir
+o stream falha) e prova o conserto (o Gravador abre e o teste de microfone mede o nível); 3
+checagens novas no autoteste. Também corrigida uma checagem antiga que procurava a chave da v1 —
+pasta que foi apagada de propósito na limpeza de segurança.
+
 ## Próximos passos — E6 (instalar no notebook)
 
 O que a investigação do código apontou, em ordem de importância:
