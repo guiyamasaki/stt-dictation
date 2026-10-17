@@ -81,6 +81,9 @@ cada ditado novo paga a abertura de novo — e é justamente aí que o bipe reso
 | RNF-06 | **Instalação simples**: um instalador `.exe` e uma versão portátil `.zip` |
 | RNF-07 | **Robustez**: queda de rede não derruba o app; config inválida volta ao padrão em vez de quebrar |
 | RNF-08 | **Tudo em português** (ver pergunta Q2) |
+| RNF-09 | **Falha visível**: erro de transcrição, chave recusada, queda de rede ou microfone ausente vira **notificação na bandeja**, com frase pronta — não só a cor do ícone |
+| RNF-10 | **Legível em tela de alta resolução**: o app se declara ciente do DPI por monitor **antes** de abrir qualquer janela, e ajusta as fontes ao DPI real (senão o notebook mostra tudo borrado) |
+| RNF-11 | **Diagnóstico à mão**: o usuário consegue testar o microfone dentro da janela, vendo o nível de captação, sem precisar ditar para descobrir que o microfone está errado |
 
 ## 7. Restrições e limitações que precisam ficar registradas
 
