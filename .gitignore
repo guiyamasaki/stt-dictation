@@ -7,7 +7,7 @@ venv/
 .pytest_cache/
 
 # Build
-build/
+build/_pyinstaller/
 dist/
 *.spec.bak
 

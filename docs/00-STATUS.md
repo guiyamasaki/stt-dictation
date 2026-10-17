@@ -7,8 +7,8 @@
 |---|---|---|---|
 | 1 | **Documento** | ✅ **concluído** | Está escrito o que o app é, o que faz, o que não faz, e as decisões com o porquê. Nome mantido: **STT Dictation** |
 | 2 | **Plano** | 🟡 **em andamento** | Está escrito como se executa: arquitetura, etapas de trabalho, riscos, testes, critérios de aceite |
-| 3 | **Código** | 🟡 **em andamento** — E1 revertida · E2 concluída · E7 concluída | O plano implementado e testado no ambiente de desenvolvimento |
-| 4 | **Produção** | ⚪ pendente | `.exe` empacotado, instalador e aviso sobre a v1 antiga |
+| 3 | **Código** | ✅ **concluída** — E1 revertida · E2, E4, E5 e E7 concluídas | Implementado e testado no ambiente de desenvolvimento |
+| 4 | **Produção** | 🟡 **em andamento** — versão 2.0.0 publicada | `.exe` empacotado, instalador e aviso sobre a v1 antiga |
 
 ## Nota honesta sobre a ordem
 
@@ -84,6 +84,53 @@ registra apenas o tamanho (`transcrito: 42 caracteres`) e o log antigo foi apaga
 - Autenticação pelo `gh` (código de dispositivo) e o `gh` configurado como auxiliar de credencial
   do git.
 - `README.md`, `requirements.txt` e `requirements-dev.txt` entraram no primeiro commit.
+
+## E4 — CONCLUÍDA (empacotamento automático)
+
+- `build/stt.spec` (receita versionada) + `build/build.ps1` (compila, **testa o executável** e monta
+  o portátil) + `build/versao_info.txt` (propriedades do .exe).
+- As **6 DLLs do Anaconda** que o PyInstaller não encontra são resolvidas sozinhas pelo `.spec`,
+  a partir do Python base do venv — o build funciona sem passo manual.
+- Resultado medido: **80 MB** em pasta e **35 MB** no pacote portátil.
+- O script se recusa a entregar um executável que falhe no autodiagnóstico.
+
+## E5 — CONCLUÍDA (instalador)
+
+- `build/instalador.iss` gerado por `tools/gerar_instalador.py` (com BOM UTF-8) e compilado com
+  Inno Setup 6 (instalado por usuário, sem administrador).
+- Instalação **por usuário** em `%LOCALAPPDATA%\Programs\STTDictation`, `AppId` fixo → rodar de
+  novo é atualização, nunca duplica.
+- Atalhos no menu Iniciar (app, configurações, desinstalar) e na Área de Trabalho.
+- **Aviso sobre a v1**: procura os atalhos antigos, confirma que é mesmo a versão antiga (procura o
+  `stt_bandeja.py` na pasta), e mostra numa tela o caminho — avisando se há `groq_key.txt` em texto
+  puro. **Não apaga nada.**
+- Desinstalador remove programa, atalhos e a chave Run; a pergunta sobre apagar os dados tem
+  **"Não" como padrão** (uma desinstalação silenciosa não destrói a configuração do usuário).
+- Instalador: **25,7 MB** (`dist\STT-Dictation-Setup-2.0.0.exe`).
+
+## Modo portátil (implementado junto)
+
+Se existir um arquivo `portatil.txt` ao lado do executável, configuração, chave e histórico passam
+a ficar numa pasta `dados` ali dentro, sem tocar no `%APPDATA%`. **Verificado na prática**: o pacote
+extraído em outra pasta gravou tudo em `<pasta>\dados`.
+
+## Erros meus encontrados e corrigidos no instalador
+
+Foram achados testando de verdade (instalando, e não só compilando):
+
+1. Uma linha criava atalho na pasta de **Inicialização** — o app subiria sozinho mesmo com a opção
+   desligada, com risco de **dois ganchos de F4**.
+2. Os atalhos do menu Iniciar iam para uma pasta chamada `(Default)` em vez do grupo do app.
+3. A pergunta do desinstalador sobre apagar os dados tinha **"Sim" como padrão** — numa
+   desinstalação silenciosa isso apagaria a configuração e a chave.
+4. O `.ps1` de build não rodava: um travessão (—) em CP1252 vira `0x94`, que o PowerShell lê como
+   **aspas de abertura**, desbalanceando o script inteiro. Lição: `.ps1` só com ASCII puro.
+
+## Versão 2.0.0 publicada
+
+- Release: **https://github.com/guiyamasaki/stt-dictation/releases/tag/v2.0.0**
+- Arquivos: instalador (25,7 MB) e pacote portátil (35,1 MB), com SHA256 nas notas da versão.
+- Notas completas em `docs/notas-versao-2.0.0.md`.
 
 ## Próximos passos — E3 (robustez)
 

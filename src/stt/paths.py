@@ -6,12 +6,25 @@ import sys
 from pathlib import Path
 
 NOME_PASTA = "STTDictation"
+MARCADOR_PORTATIL = "portatil.txt"
+
+
+def pasta_portatil() -> Path | None:
+    """Modo portátil: se existir um arquivo `portatil.txt` ao lado do executável,
+    os dados ficam numa pasta `dados` ali dentro — sem tocar no %APPDATA%.
+    É o que faz a versão em .zip ser realmente portátil."""
+    base = raiz_projeto()
+    if (base / MARCADOR_PORTATIL).exists():
+        return base / "dados"
+    return None
 
 
 def pasta_dados() -> Path:
-    """%APPDATA%\\STTDictation — config, chave cifrada, log e historico."""
-    base = os.getenv("APPDATA")
-    p = (Path(base) / NOME_PASTA) if base else (Path.home() / f".{NOME_PASTA.lower()}")
+    """Onde ficam config, chave cifrada, log, histórico e o guia."""
+    p = pasta_portatil()
+    if p is None:
+        base = os.getenv("APPDATA")
+        p = (Path(base) / NOME_PASTA) if base else (Path.home() / f".{NOME_PASTA.lower()}")
     p.mkdir(parents=True, exist_ok=True)
     return p
 
