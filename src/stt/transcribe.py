@@ -43,8 +43,8 @@ def _espera_sugerida(erro: Exception, tentativa: int) -> float:
             valor = resposta.headers.get("retry-after")
             if valor:
                 return max(1.0, min(30.0, float(valor)))
-        except Exception:
-            pass
+        except Exception as exc:
+            log.debug("detalhe ignorado de proposito: %s", exc)
     return float(min(2 ** tentativa, 20))
 
 
@@ -90,7 +90,7 @@ def transcrever(
                 continue
             if status is not None and 400 <= status < 500:
                 # chave errada, audio invalido, modelo inexistente: repetir nao ajuda
-                log.error("erro definitivo da API (%s): %s", status, e)
+                log.exception("erro definitivo da API (%s)", status)
                 raise
             if tentativa == TENTATIVAS:
                 break
@@ -98,8 +98,38 @@ def transcrever(
             log.warning("falha na tentativa %d (%s), repetindo em %.0fs", tentativa, e, espera)
             if cancelar is not None and cancelar.wait(espera):
                 return ""
-    assert ultimo_erro is not None
+    if ultimo_erro is None:
+        raise RuntimeError("transcricao falhou sem erro registrado")
     raise ultimo_erro
+
+
+def explicar_erro(erro: Exception) -> str:
+    """Traduz a falha para uma frase que o usuario entende."""
+    status = getattr(erro, "status_code", None)
+    if status in (401, 403):
+        return "A chave da Groq foi recusada. Confira a chave nas configurações."
+    if status == 429:
+        return "A Groq recusou por excesso de pedidos. Tente de novo em alguns segundos."
+    if status is not None and 400 <= status < 500:
+        return f"A Groq recusou o pedido ({status})."
+    # A falha de rede quase nunca esta na exception de cima: vem embrulhada
+    # (ex.: APIConnectionError -> ConnectError). Entao percorre a cadeia.
+    pistas: list[str] = []
+    atual: BaseException | None = erro
+    for _ in range(6):
+        if atual is None:
+            break
+        pistas.append(type(atual).__name__)
+        pistas.append(str(atual))
+        atual = atual.__cause__ or atual.__context__
+    texto = " ".join(pistas).lower()
+    if any(p in texto for p in ("connection", "connect", "timeout", "timed out",
+                                "unreachable", "network", "socket", "getaddrinfo",
+                                "ssl", "temporary failure", "name resolution")):
+        return "Parece que a internet caiu ou a Groq não respondeu."
+    if status is not None:
+        return f"A Groq respondeu com um erro ({status})."
+    return f"Não consegui transcrever ({type(erro).__name__})."
 
 
 def testar_chave(chave: str) -> tuple[bool, str]:

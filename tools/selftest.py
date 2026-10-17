@@ -7,8 +7,8 @@ Roda sem microfone e sem clicar em nada:
 from __future__ import annotations
 
 import argparse
-import sys
 import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -16,7 +16,18 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / "src"))
 
-from stt import audio, autostart, config, config_doc, history, hotkeys, inject, paths, secrets_store, single_instance, transcribe  # noqa: E402
+from stt import (  # noqa: E402
+    audio,
+    autostart,
+    config,
+    config_doc,
+    history,
+    hotkeys,
+    paths,
+    secrets_store,
+    single_instance,
+    transcribe,
+)
 
 FALHAS: list[str] = []
 
@@ -155,12 +166,15 @@ def teste_historico() -> None:
         history.registrar("segunda frase", "teste", caminho)
         ultimos = history.ultimos(10, caminho)
         checar("grava e le historico", len(ultimos) == 2 and "segunda frase" in ultimos[-1])
-        checar("registrar vazio nao escreve", history.registrar("", "teste", caminho) is None and len(history.ultimos(50, caminho)) == 2)
+        checar("registrar vazio nao escreve",
+               history.registrar("", "teste", caminho) is None
+               and len(history.ultimos(50, caminho)) == 2)
 
 
 def teste_transcricao(caminho_wav: Path) -> None:
     print(f"\n== transcricao real ({caminho_wav.name}) ==")
     import wave
+
     import numpy as np
     with wave.open(str(caminho_wav), "rb") as w:
         sr = w.getframerate()

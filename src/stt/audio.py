@@ -44,8 +44,8 @@ def listar_dispositivos() -> list[Dispositivo]:
     padrao = None
     try:
         padrao = sd.default.device[0]
-    except Exception:
-        pass
+    except Exception as exc:
+        log.debug("detalhe ignorado de proposito: %s", exc)
     saida: list[Dispositivo] = []
     for i, d in enumerate(sd.query_devices()):
         if d.get("max_input_channels", 0) <= 0:
@@ -74,6 +74,30 @@ def resolver_dispositivo(escolha: str | None) -> int | None:
     # prefere o MME (mais compativel), depois o padrao do Windows, depois o primeiro
     candidatos.sort(key=lambda d: (d.api_indice != 0, not d.padrao, d.indice))
     return candidatos[0].indice
+
+
+def medir_pico(dispositivo: int | str | None = None, segundos: float = 3.0) -> float:
+    """Grava um trecho curto e devolve o pico (0.0 a 1.0).
+
+    Serve para o teste de microfone da janela: o usuario ve se o microfone escolhido
+    esta realmente captando som, em vez de descobrir so quando ditar.
+    """
+    # A config guarda o microfone pelo NOME (ou string vazia = "padrao do Windows").
+    # Passar string vazia adiante faz o sounddevice procurar por nome e explodir com
+    # "Multiple input devices found for ''" — entao resolve para indice aqui.
+    if isinstance(dispositivo, str):
+        dispositivo = resolver_dispositivo(dispositivo)
+    if dispositivo is None:
+        padrao = sd.default.device[0]
+        dispositivo = padrao if isinstance(padrao, int) and padrao >= 0 else None
+    log.info("teste de microfone: dispositivo=%s (padrao do sistema=%s)",
+             dispositivo, sd.default.device[0])
+    blocos = max(1, int(segundos * SR))
+    dados = sd.rec(blocos, samplerate=SR, channels=1, dtype="int16", device=dispositivo)
+    sd.wait()
+    if dados is None or dados.size == 0:
+        return 0.0
+    return float(np.abs(dados).max()) / 32768.0
 
 
 def _tom_wav(frequencia: int = 700, ms: int = 80, volume: float = 0.15, sr: int = 44100) -> bytes:
@@ -194,7 +218,7 @@ class Gravador:
         except Exception as e:
             self._erro = str(e)
             self._stream = None
-            log.error("nao consegui abrir o microfone: %s", e)
+            log.exception("nao consegui abrir o microfone")
             return False
 
     def _fechar_stream(self) -> None:
@@ -221,7 +245,7 @@ class Gravador:
             try:
                 dados, _ = self._stream.read(self._bloco)
             except Exception as e:
-                log.error("erro lendo o microfone: %s", e)
+                log.exception("erro lendo o microfone")
                 self._erro = str(e)
                 self._fechar_stream()
                 time.sleep(0.2)

@@ -84,6 +84,41 @@ def titulo_escuro(janela: tk.Misc, escuro: bool = True) -> bool:
         return False
 
 
+def definir_consciencia_dpi() -> str:
+    """Avisa o Windows que o app cuida da escala da tela por conta propria.
+
+    Sem isso, em tela de alta resolucao (notebook) o Windows estica a janela e tudo
+    fica borrado. PRECISA ser chamado antes de criar qualquer janela.
+    """
+    try:
+        if _user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4)):   # por monitor v2
+            return "por monitor (v2)"
+    except Exception as exc:
+        log.debug("detalhe ignorado de proposito: %s", exc)
+    try:
+        if ctypes.WinDLL("shcore").SetProcessDpiAwareness(2) == 0:       # por monitor
+            return "por monitor"
+    except Exception as exc:
+        log.debug("detalhe ignorado de proposito: %s", exc)
+    try:
+        if _user32.SetProcessDPIAware():                                 # ciente do sistema
+            return "ciente do sistema"
+    except Exception as exc:
+        log.debug("detalhe ignorado de proposito: %s", exc)
+    return "sem ajuste"
+
+
+def _ajustar_escala(janela: tk.Misc) -> None:
+    """Ajusta as fontes do tkinter ao DPI real da tela."""
+    try:
+        pixels_por_polegada = janela.winfo_fpixels("1i")
+        janela.tk.call("tk", "scaling", pixels_por_polegada / 72.0)
+        log.info("escala da tela: %.0f dpi (tk scaling %.2f)",
+                 pixels_por_polegada, pixels_por_polegada / 72.0)
+    except Exception as e:
+        log.debug("nao consegui ajustar a escala: %s", e)
+
+
 def _icone(janela: tk.Misc) -> None:
     try:
         caminho = paths.asset("icone.ico")
@@ -103,9 +138,10 @@ def aplicar(janela: tk.Misc, tema: str | None = None) -> str:
         log.warning("tema moderno indisponivel, usando o padrao: %s", e)
         try:
             ttk.Style().theme_use("vista")
-        except Exception:
-            pass
+        except Exception as exc:
+            log.debug("detalhe ignorado de proposito: %s", exc)
     _icone(janela)
+    _ajustar_escala(janela)
     # espera a janela existir de verdade antes de falar com o Windows
     janela.after(30, lambda: titulo_escuro(janela, real == "dark"))
     log.info("tema aplicado: %s", real)

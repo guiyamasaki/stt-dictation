@@ -137,10 +137,10 @@ class Atalhos:
                 return
             tipo = e.event_type
             # sair do app (ctrl+shift+q)
-            if tipo == "down" and e.scan_code in self._final_sair:
-                if self._mods_pressionados(self._mods_sair):
-                    self._disparar(self.ao_sair or self.ao_cancelar)
-                    return
+            if (tipo == "down" and e.scan_code in self._final_sair
+                    and self._mods_pressionados(self._mods_sair)):
+                self._disparar(self.ao_sair or self.ao_cancelar)
+                return
             # cancelar a gravacao (Esc)
             if tipo == "down" and e.name == "esc" and self.ao_cancelar is not None:
                 self._disparar(self.ao_cancelar)
@@ -162,5 +162,5 @@ class Atalhos:
                         return
                     self._pressionado = False
                 self._disparar(self.ao_soltar)
-        except Exception as erro:
-            log.exception("erro no gancho de teclado: %s", erro)
+        except Exception:
+            log.exception("erro no gancho de teclado")

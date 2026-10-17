@@ -84,6 +84,16 @@ class Bandeja:
             except Exception as e:
                 log.debug("erro atualizando a bandeja: %s", e)
 
+    def notificar(self, mensagem: str, titulo: str = "STT Dictation") -> None:
+        """Mostra um balao na bandeja (so para avisos que o usuario precisa ver)."""
+        if self._tray is None:
+            return
+        try:
+            self._tray.notify(mensagem, titulo)
+            log.info("notificacao: %s", mensagem)
+        except Exception as e:
+            log.debug("nao consegui mostrar a notificacao: %s", e)
+
     # ── menu ─────────────────────────────────────────────────────────────
     def _menu(self, pystray):
         M = pystray.MenuItem

@@ -104,8 +104,8 @@ def ler_chave(caminho: Path | None = None) -> str | None:
         return None
     try:
         return desproteger(caminho.read_bytes()).strip() or None
-    except Exception as e:
-        log.error("nao consegui decifrar a chave do cofre: %s", e)
+    except Exception:
+        log.exception("nao consegui decifrar a chave do cofre")
         return None
 
 

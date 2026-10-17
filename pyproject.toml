@@ -1,0 +1,61 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "stt-dictation"
+dynamic = ["version"]
+description = "Ditado por voz no Windows: segure a tecla, fale e o texto aparece onde estiver o cursor"
+requires-python = ">=3.11"
+dependencies = [
+    "groq>=1.0",
+    "sounddevice>=0.4",
+    "numpy>=1.26",
+    "keyboard>=0.13",
+    "pyperclip>=1.8",
+    "pystray>=0.19",
+    "pillow>=10",
+]
+
+[tool.setuptools.dynamic]
+version = { attr = "stt.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+# ── Ruff ────────────────────────────────────────────────────────────────────
+# Regras ligadas de proposito. O que esta ignorado, esta ignorado com motivo
+# escrito: assim um apontamento novo significa defeito novo, e nao ruido antigo.
+[tool.ruff]
+line-length = 120
+target-version = "py313"
+src = ["src", "tools"]
+exclude = [".venv", "build", "dist", "build/_pyinstaller"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "BLE", "SIM", "RUF", "S", "TRY"]
+ignore = [
+    # `except Exception` e proposital em toda a volta do app: bandeja, gancho de teclado,
+    # gravador e interface NUNCA podem morrer por causa de um erro inesperado — cada um
+    # registra no log e segue vivo. Deixar cair a excecao mataria o ditado do usuario.
+    "BLE001",
+    # subprocess/os.startfile com caminho montado aqui dentro (nao vem do usuario).
+    "S603",
+    "S606",
+    "S607",
+    # print() e permitido nas ferramentas de linha de comando (tools/) e nos testes.
+    "T201",
+    # Nao vale a pena criar classe de excecao propria para mensagens de erro internas.
+    "TRY003",
+    # Preferencia de estilo: o try/else deixa o codigo menos legivel no nosso caso.
+    "TRY300",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# A receita do Inno Setup e uma linha por atalho: quebrar a linha quebraria o .iss.
+"tools/gerar_instalador.py" = ["E501"]
+"tools/*" = ["S101", "T201"]
+"tests/*" = ["S101"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["stt"]

@@ -15,7 +15,8 @@ import tkinter as tk
 import webbrowser
 from tkinter import messagebox, scrolledtext, ttk
 
-from .. import audio, config as cfg_mod, config_doc, paths, secrets_store
+from .. import __version__, audio, config_doc, paths, secrets_store
+from .. import config as cfg_mod
 from . import estilo
 
 log = logging.getLogger(__name__)
@@ -150,6 +151,19 @@ class JanelaConfig(tk.Toplevel):
         self.combo_mic.pack(side="left")
         ttk.Button(linha, text="↻", width=3, command=self.recarregar_mics).pack(side="left", padx=6)
 
+        # teste de microfone: 3 segundos gravando, com barra de nivel
+        linha_teste = ttk.Frame(aba)
+        linha_teste.pack(fill="x", pady=(8, 0))
+        self.botao_mic = ttk.Button(linha_teste, text="Testar o microfone (3 s)",
+                                    command=self.testar_microfone)
+        self.botao_mic.pack(side="left")
+        self.barra_mic = ttk.Progressbar(linha_teste, length=190, maximum=100)
+        self.barra_mic.pack(side="left", padx=10)
+        self.aviso_mic = ttk.Label(aba, text="Diga alguma coisa durante o teste.",
+                                   foreground=estilo.CINZA)
+        self.aviso_mic.pack(anchor="w", pady=(6, 0))
+        self._resultado_mic: tuple[float, str | None] | None = None
+
         ttk.Separator(aba).pack(fill="x", pady=10)
         self.var_beep = tk.BooleanVar()
         ttk.Checkbutton(aba, text="Tocar um bipe quando o microfone começar a captar",
@@ -231,9 +245,11 @@ class JanelaConfig(tk.Toplevel):
 
         ttk.Separator(aba).pack(fill="x", pady=10)
         self.var_autostart = tk.BooleanVar()
-        ttk.Checkbutton(aba, text="Iniciar junto com o Windows", variable=self.var_autostart).pack(anchor="w")
+        ttk.Checkbutton(aba, text="Iniciar junto com o Windows",
+                        variable=self.var_autostart).pack(anchor="w")
         self.var_historico = tk.BooleanVar()
-        ttk.Checkbutton(aba, text="Guardar o histórico dos ditados", variable=self.var_historico).pack(anchor="w", pady=(4, 0))
+        ttk.Checkbutton(aba, text="Guardar o histórico dos ditados",
+                        variable=self.var_historico).pack(anchor="w", pady=(4, 0))
         self._ajuda(aba, "O histórico fica num arquivo na pasta de dados (desligado por padrão).")
 
         ttk.Separator(aba).pack(fill="x", pady=10)
@@ -244,6 +260,9 @@ class JanelaConfig(tk.Toplevel):
         ttk.Button(linha, text="Rodar diagnóstico", command=self.rodar_diagnostico).pack(side="left")
         ttk.Button(linha, text="Guia técnico dos parâmetros",
                    command=self.mostrar_guia).pack(side="left", padx=8)
+
+        ttk.Label(aba, text=f"STT Dictation — versão {__version__}",
+                  foreground=estilo.CINZA).pack(anchor="w", pady=(16, 0))
 
     # ── valores ──────────────────────────────────────────────────────────
     def carregar_dos_dados(self) -> None:
@@ -283,7 +302,7 @@ class JanelaConfig(tk.Toplevel):
         self.var_mic.set(escolhido)
 
     def _atualizar_volume(self) -> None:
-        self.rotulo_volume.configure(text=f"{int(round(self.var_volume.get()))}%")
+        self.rotulo_volume.configure(text=f"{round(self.var_volume.get())}%")
 
     def _coletar(self) -> cfg_mod.Config:
         mic = self.var_mic.get()
@@ -295,9 +314,9 @@ class JanelaConfig(tk.Toplevel):
             context_prompt=self.txt_contexto.get("1.0", "end").strip(),
             input_device="" if mic == PADRAO_MIC else mic,
             beep=bool(self.var_beep.get()),
-            beep_volume=int(round(self.var_volume.get())) / 100.0,
-            beep_freq_hz=int(self.var_tom.get()),
-            beep_ms=int(self.var_ms.get()),
+            beep_volume=round(self.var_volume.get()) / 100.0,
+            beep_freq_hz=self.var_tom.get(),
+            beep_ms=self.var_ms.get(),
             warm_seconds=int(self.var_quente.get()),
             theme=TEMAS.get(self.var_tema.get(), "auto"),
             start_with_windows=bool(self.var_autostart.get()),
@@ -316,8 +335,8 @@ class JanelaConfig(tk.Toplevel):
             self.app.suspender_atalhos()
             try:
                 tecla = keyboard.read_hotkey(suppress=False)
-            except Exception as e:
-                log.error("falha capturando a tecla: %s", e)
+            except Exception:
+                log.exception("falha capturando a tecla")
                 tecla = ""
             finally:
                 self.app.retomar_atalhos()
@@ -338,9 +357,68 @@ class JanelaConfig(tk.Toplevel):
         self.var_hotkey.set(tecla.upper())
         self.status.configure(text=f"tecla definida: {tecla.upper()}", foreground=estilo.VERDE)
 
+    def testar_microfone(self) -> None:
+        """Grava 3 s e mostra o nivel — para o usuario ver se o microfone esta entrando.
+
+        A gravacao roda numa thread; o Tk so e tocado na thread principal (pela barra).
+        """
+        if self.app.gravador.gravando():
+            self.aviso_mic.config(text="Solte a tecla de falar antes de testar.",
+                                  foreground=estilo.LARANJA)
+            return
+
+        self.botao_mic.state(["disabled"])
+        self.barra_mic["value"] = 0
+        self.aviso_mic.config(text="Gravando... fale alguma coisa agora.",
+                              foreground=estilo.CINZA)
+        self._resultado_mic = None
+        segundos = 3.0
+
+        def trabalho() -> None:
+            try:
+                self._resultado_mic = (audio.medir_pico(self.app.cfg.input_device, segundos), None)
+            except Exception as e:  # microfone ocupado, desconectado, sem permissao...
+                log.warning("teste de microfone falhou: %s", e)
+                self._resultado_mic = (0.0, str(e))
+
+        threading.Thread(target=trabalho, daemon=True).start()
+        self._acompanhar_mic(segundos)
+
+    def _acompanhar_mic(self, segundos: float) -> None:
+        """Anima a barra enquanto grava e, quando o resultado chega, mostra o veredito."""
+        if self._resultado_mic is None:
+            self.barra_mic["value"] = (float(self.barra_mic["value"]) + 8) % 100
+            self.after(200, lambda: self._acompanhar_mic(segundos))
+            return
+
+        pico, erro = self._resultado_mic
+        self.botao_mic.state(["!disabled"])
+        if erro:
+            self.barra_mic["value"] = 0
+            self.aviso_mic.config(text=f"Não consegui abrir o microfone: {erro}",
+                                  foreground=estilo.VERMELHO)
+            return
+
+        # limiares amarrados ao guard de silencio: o teste tem que concordar com o
+        # que o app realmente aceita como fala
+        limite = max(0.005, self.app.cfg.silence_threshold)
+        self.barra_mic["value"] = min(100.0, pico / max(0.02, limite * 3) * 100)
+        if pico >= max(0.02, limite * 3):
+            self.aviso_mic.config(text=f"Captou bem (nível {pico * 100:.0f}%). Está pronto para usar.",
+                                  foreground=estilo.VERDE)
+        elif pico >= limite:
+            self.aviso_mic.config(
+                text=f"Captou, mas baixinho (nível {pico * 100:.1f}%). Chegue mais perto do "
+                     f"microfone ou aumente o ganho no Windows.",
+                foreground=estilo.LARANJA)
+        else:
+            self.aviso_mic.config(
+                text="Não captou nada. Confira se o microfone certo está escolhido acima.",
+                foreground=estilo.VERMELHO)
+
     def testar_bipe(self) -> None:
-        audio.beep(int(self.var_tom.get()), int(self.var_ms.get()),
-                   int(round(self.var_volume.get())) / 100.0)
+        audio.beep(self.var_tom.get(), self.var_ms.get(),
+                   round(self.var_volume.get()) / 100.0)
 
     def testar_chave(self) -> None:
         self.rotulo_chave.configure(text="testando…", foreground=estilo.CINZA)

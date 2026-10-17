@@ -6,6 +6,7 @@ Fonte unica da verdade: mudar o campo aqui muda o guia automaticamente.
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import os
@@ -67,7 +68,10 @@ class Config:
         "Volume do bipe. 0 deixa mudo. 0.05 é bem discreto; 0.2 já se ouve por cima de jogo.",
         "0.0 a 1.0",
     )
-    beep_freq_hz: int = _campo(500, "Tom do bipe. Mais grave (400-600) soa mais suave; mais agudo chama mais atenção.", "200 a 3000")
+    beep_freq_hz: int = _campo(
+        500, "Tom do bipe. Mais grave (400-600) soa mais suave; mais agudo chama mais atenção.",
+        "200 a 3000",
+    )
     beep_ms: int = _campo(120, "Duração do bipe em milissegundos.", "20 a 500")
     pre_roll_ms: int = _campo(
         700,
@@ -113,7 +117,7 @@ class Config:
     )
 
     # ── validacao / normalizacao ─────────────────────────────────────────
-    def normalizar(self) -> "Config":
+    def normalizar(self) -> Config:
         c = replace(self)
         if c.paste_mode not in MODOS_COLAGEM:
             log.warning("paste_mode invalido (%s), usando 'paste'", c.paste_mode)
@@ -139,15 +143,15 @@ class Config:
 
     # ── disco ────────────────────────────────────────────────────────────
     @classmethod
-    def carregar(cls, caminho: Path | None = None) -> "Config":
+    def carregar(cls, caminho: Path | None = None) -> Config:
         caminho = caminho or paths.arquivo_config()
         if not caminho.exists():
             log.info("config nao existe ainda, usando padroes (%s)", caminho)
             return cls().normalizar()
         try:
             dados = json.loads(caminho.read_text(encoding="utf-8"))
-        except Exception as e:
-            log.error("config ilegivel (%s), usando padroes: %s", caminho, e)
+        except Exception:
+            log.exception("config ilegivel (%s), usando padroes", caminho)
             return cls().normalizar()
         conhecidos = {f.name for f in fields(cls)}
         filtrado = {k: v for k, v in dados.items() if k in conhecidos}
@@ -156,8 +160,8 @@ class Config:
             log.info("chaves ignoradas na config: %s", sorted(ignorados))
         try:
             return cls(**filtrado).normalizar()
-        except Exception as e:
-            log.error("config com valores invalidos (%s), usando padroes: %s", e, caminho)
+        except Exception:
+            log.exception("config com valores invalidos (%s), usando padroes", caminho)
             return cls().normalizar()
 
     def salvar(self, caminho: Path | None = None) -> Path:
@@ -171,15 +175,13 @@ class Config:
                 f.write(dados)
             os.replace(tmp, caminho)
         except Exception:
-            try:
+            with contextlib.suppress(OSError):
                 os.unlink(tmp)
-            except OSError:
-                pass
             raise
         log.info("config salva em %s", caminho)
         return caminho
 
-    def com(self, **mudancas) -> "Config":
+    def com(self, **mudancas) -> Config:
         """Copia com mudancas aplicadas e normalizadas (usado pela interface)."""
         return replace(self, **mudancas).normalizar()
 

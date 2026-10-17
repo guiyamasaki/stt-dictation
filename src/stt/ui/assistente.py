@@ -150,8 +150,8 @@ class Assistente(tk.Toplevel):
             self.app.suspender_atalhos()
             try:
                 tecla = keyboard.read_hotkey(suppress=False)
-            except Exception as e:
-                log.error("falha capturando a tecla: %s", e)
+            except Exception:
+                log.exception("falha capturando a tecla")
                 tecla = ""
             finally:
                 self.app.retomar_atalhos()

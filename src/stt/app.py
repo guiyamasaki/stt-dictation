@@ -17,7 +17,6 @@ import numpy as np
 from . import (
     audio,
     autostart,
-    config as cfg_mod,
     config_doc,
     history,
     hotkeys,
@@ -27,6 +26,9 @@ from . import (
     secrets_store,
     single_instance,
     transcribe,
+)
+from . import (
+    config as cfg_mod,
 )
 from .tray import Bandeja
 
@@ -58,8 +60,8 @@ def migrar_chave_antiga() -> bool:
         secrets_store.salvar_chave(chave)
         log.info("chave da versao 1 importada para o cofre do Windows")
         return True
-    except Exception as e:
-        log.error("falha importando a chave antiga: %s", e)
+    except Exception:
+        log.exception("falha importando a chave antiga")
         return False
 
 
@@ -123,9 +125,19 @@ class App:
             duracao = len(pcm) / audio.SR
             if self._cancelar.is_set():
                 return
+
+            # microfone ausente/desconectado: avisa em vez de so dizer "audio curto"
+            erro_microfone = self.gravador.erro()
+            if erro_microfone and duracao < self.cfg.min_duration_s:
+                log.warning("microfone com problema: %s", erro_microfone)
+                self.bandeja.estado("erro", "microfone indisponível")
+                self.bandeja.notificar("Não consegui abrir o microfone. Confira se o headset está "
+                                       "conectado e se está escolhido certo nas configurações.")
+                return
             if not self.chave:
                 log.warning("ditado sem chave configurada — abra as configuracoes")
                 self.bandeja.estado("erro", "sem chave configurada")
+                self.bandeja.notificar("Falta configurar a sua chave da Groq para poder ditar.")
                 return
             if duracao < self.cfg.min_duration_s:
                 log.info("audio curto demais (%.2fs), ignorado", duracao)
@@ -146,8 +158,10 @@ class App:
             try:
                 texto = transcribe.transcrever(pcm, self.cfg, self.chave, self._cancelar)
             except Exception as e:
-                log.error("falha na transcricao: %s", e)
-                self.bandeja.estado("erro", "falha ao transcrever")
+                log.exception("falha na transcricao")
+                explicacao = transcribe.explicar_erro(e)
+                self.bandeja.estado("erro", explicacao)
+                self.bandeja.notificar(explicacao)
                 return
 
             if self._cancelar.is_set() or not texto:
@@ -161,9 +175,12 @@ class App:
             modo = "copy_only" if self.cfg.keep_clipboard else self.cfg.paste_mode
             try:
                 resultado = inject.injetar(texto, modo, self._cancelar)
-            except Exception as e:
-                log.error("falha ao colar: %s", e)
+            except Exception:
+                log.exception("falha ao colar")
+                aviso = ("Não consegui colar o texto (o programa em foco pode estar como "
+                         "administrador). O texto ficou na área de transferência.")
                 self.bandeja.estado("erro", "falha ao colar")
+                self.bandeja.notificar(aviso)
                 return
 
             if self.cfg.save_history:
@@ -179,7 +196,7 @@ class App:
         caminho = paths.arquivo_config()
         if not caminho.exists():
             self.cfg.salvar()
-        os.startfile(caminho)  # noqa: S606
+        os.startfile(caminho)
         log.info("abrindo config: %s", caminho)
 
     def abrir_guia(self) -> None:
@@ -189,7 +206,7 @@ class App:
         except Exception as e:
             log.warning("nao consegui gerar o guia: %s", e)
         caminho = paths.arquivo_explicado()
-        os.startfile(caminho)  # noqa: S606
+        os.startfile(caminho)
         log.info("abrindo guia das configuracoes: %s", caminho)
 
     def recarregar_config(self) -> None:
@@ -223,8 +240,8 @@ class App:
         novo = not self.cfg.start_with_windows
         try:
             autostart.definir(novo)
-        except Exception as e:
-            log.error("falha ao configurar autostart: %s", e)
+        except Exception:
+            log.exception("falha ao configurar autostart")
             self.bandeja.estado("erro", "falha no autostart")
             return
         self.cfg = self.cfg.com(start_with_windows=novo)
@@ -239,7 +256,7 @@ class App:
         self.bandeja.estado("pronto", "histórico ligado" if novo else "histórico desligado")
 
     def abrir_pasta(self) -> None:
-        os.startfile(paths.pasta_dados())  # noqa: S606
+        os.startfile(paths.pasta_dados())
 
     def abrir_log(self) -> None:
         caminho = paths.arquivo_log()
@@ -255,8 +272,8 @@ class App:
             if self.cfg.start_with_windows != autostart.esta_ativo():
                 autostart.definir(self.cfg.start_with_windows)
                 log.info("autostart sincronizado com a config: %s", self.cfg.start_with_windows)
-        except Exception as e:
-            log.error("nao consegui sincronizar o autostart: %s", e)
+        except Exception:
+            log.exception("nao consegui sincronizar o autostart")
         # guia legivel com todos os parametros (sempre atualizado)
         try:
             config_doc.escrever(self.cfg)
@@ -332,8 +349,8 @@ class App:
         try:
             self._janela = JanelaConfig(self._root, self)
             log.info("janela de configuracoes aberta")
-        except Exception as e:
-            log.exception("falha abrindo as configuracoes: %s", e)
+        except Exception:
+            log.exception("falha abrindo as configuracoes")
 
     def abrir_janela(self) -> None:
         """Chamado pela bandeja (outra thread) — enfileira para a principal."""
@@ -350,8 +367,8 @@ class App:
         try:
             self._assistente = Assistente(self._root, self, ao_terminar=self._encerrar_assistente)
             log.info("assistente de primeira execucao aberto")
-        except Exception as e:
-            log.exception("falha abrindo o assistente: %s", e)
+        except Exception:
+            log.exception("falha abrindo o assistente")
 
     def abrir_assistente(self) -> None:
         """Pedido vindo da bandeja."""
@@ -363,8 +380,8 @@ class App:
             return
         try:
             self._assistente.aplicar()
-        except Exception as e:
-            log.error("nao consegui aplicar as escolhas do assistente: %s", e)
+        except Exception:
+            log.exception("nao consegui aplicar as escolhas do assistente")
         self.chave = secrets_store.ler_chave() or self.chave
         self._assistente = None
 
@@ -387,8 +404,8 @@ class App:
         self.gravador.definir_aquecimento(novo.warm_seconds)
         try:
             autostart.definir(novo.start_with_windows)
-        except Exception as e:
-            log.error("nao consegui ajustar o autostart: %s", e)
+        except Exception:
+            log.exception("nao consegui ajustar o autostart")
         try:
             config_doc.escrever(novo)
         except Exception as e:
@@ -410,8 +427,8 @@ class App:
             if self._root is not None:
                 try:
                     self._root.quit()
-                except Exception:
-                    pass
+                except Exception as exc:
+                    log.debug("detalhe ignorado de proposito: %s", exc)
 
 
 def diagnostico() -> int:
@@ -495,6 +512,12 @@ def main(argv: list[str] | None = None) -> int:
 
     from . import __version__
     logging_setup.configurar(com_console=args.console)
+
+    # Tem que vir ANTES de qualquer janela. Sem isso, em tela de alta resolucao o
+    # Windows estica a interface e tudo fica borrado.
+    from .ui import estilo
+    log.info("consciencia de DPI: %s", estilo.definir_consciencia_dpi())
+
     if args.diagnostico:
         return diagnostico()
     log.info("=== STT Dictation %s ===", __version__)

@@ -7,7 +7,7 @@
 |---|---|---|---|
 | 1 | **Documento** | ✅ **concluído** | Está escrito o que o app é, o que faz, o que não faz, e as decisões com o porquê. Nome mantido: **STT Dictation** |
 | 2 | **Plano** | 🟡 **em andamento** | Está escrito como se executa: arquitetura, etapas de trabalho, riscos, testes, critérios de aceite |
-| 3 | **Código** | ✅ **concluída** — E1 revertida · E2, E4, E5 e E7 concluídas | Implementado e testado no ambiente de desenvolvimento |
+| 3 | **Código** | ✅ **concluída** — E1 revertida · E2, E3, E4, E5 e E7 concluídas | Implementado e testado no ambiente de desenvolvimento |
 | 4 | **Produção** | 🟡 **em andamento** — versão 2.0.0 publicada | `.exe` empacotado, instalador e aviso sobre a v1 antiga |
 
 ## Nota honesta sobre a ordem
@@ -140,7 +140,34 @@ Foram achados testando de verdade (instalando, e não só compilando):
 - Arquivos: instalador (25,7 MB) e pacote portátil (35,1 MB), com SHA256 nas notas da versão.
 - Notas completas em `docs/notas-versao-2.0.0.md`.
 
-## Próximos passos — E3 (robustez)
+## E3 — CONCLUÍDA (robustez)
+
+- **Tela de alta resolução**: o app se declara "ciente do DPI por monitor (v2)" **antes** de criar
+  qualquer janela e ajusta as fontes ao DPI real. Sem isso, no notebook a janela nasceria borrada,
+  esticada pelo Windows. Verificado: a linha aparece no log a cada subida.
+- **Falhas deixam de ser invisíveis**: erro de transcrição, chave recusada, sem internet, microfone
+  desconectado e falha ao colar agora geram **notificação na bandeja** com uma frase que o usuário
+  entende — antes, só o ícone mudava de cor.
+- **Mensagens específicas**: `transcribe.explicar_erro()` percorre a **cadeia de causas** da exceção
+  (o erro de rede quase nunca está na exceção de cima) e separa chave recusada (401/403), excesso de
+  pedidos (429), falha de rede e erro genérico.
+- **Versão visível** na aba Sistema.
+- **Teste de microfone** na aba Áudio: grava 3 s, mostra barra de nível e dá veredito. Os limiares
+  estão amarrados ao guard de silêncio da config, para o teste concordar com o que o app realmente
+  aceita como fala.
+- **Ruff limpo** (`All checks passed!`), com `pyproject.toml` ligando as regras e each exceção
+  justificada por escrito. Nenhum dos 82 apontamentos anteriores era erro de verdade. De brinde,
+  14 `log.error(..., e)` viraram `log.exception(...)`: o log passou a guardar o traceback.
+
+### Dois defeitos achados testando (e não lendo o código)
+
+1. `medir_pico` recebia a config do microfone (`""` = "padrão do Windows") e repassava a string
+   vazia ao sounddevice, que responde `Multiple input devices found for ''` — o botão de testar o
+   microfone **falharia em qualquer máquina** com a configuração padrão.
+2. `tools/reiniciar.ps1` usava `$instalado` como variável — mesmo nome do parâmetro `-Instalado`.
+   PowerShell não diferencia maiúsculas: tentava guardar texto dentro de um switch e quebrava.
+
+## Próximos passos — E6 (instalar no notebook)
 
 O que a investigação do código apontou, em ordem de importância:
 
