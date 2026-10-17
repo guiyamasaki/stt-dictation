@@ -22,6 +22,14 @@ chegar, o código é ajustado ao plano, e só então vem a produção.
 
 ## O que já existe hoje (no PCGAMER)
 
+**Desde 17/10 (fim do dia):** a versão **instalada 2.0.0** é a que roda — em
+`%LOCALAPPDATA%\Programs\STTDictation`, com atalhos na Área de Trabalho e no menu Iniciar, e
+autostart ligado apontando para o executável instalado. O projeto em `C:\Users\gui_y\stt-dictation`
+continua sendo o ambiente de **desenvolvimento** (é de lá que saem as próximas versões).
+
+Legado mantido como rede de segurança: `C:\Users\gui_y\STTDictation` (a v1, que ainda tem a chave
+em texto puro) e `%APPDATA%\STTDictation-backup-20261017-1322`.
+
 - App funcionando em `C:\Users\gui_y\stt-dictation`, rodando na bandeja com a tecla F4.
 - Chave da Groq cifrada no Cofre do Windows.
 - 37 verificações automáticas (`tools/selftest.py`), todas passando.
