@@ -224,6 +224,10 @@ Depois da E3: **E4** (empacotamento automático) e **E5/E6** (instalador e teste
    compilação, que é uma das decisões a tomar no plano.
 2. ~~**Interface gráfica**~~ **FEITA na E2**.
 3. ~~**Assistente de primeira execução**~~ **FEITO na E2**.
-4. **Instalador Inno Setup + portátil .zip**: não existem ainda (E4/E5).
-5. **Limpeza/migração da v1** no notebook: não existe ainda.
+4. ~~**Instalador Inno Setup + portátil .zip**~~ **FEITO na E4/E5** (25,7 MB e 35,1 MB).
+5. **Limpeza da v1** (PCGAMER e notebook): **PENDENTE**. A pasta `C:\Users\gui_y\STTDictation` ainda
+   existe, com a chave da API **em texto puro e em duas cópias** (`groq_key.txt` e
+   `originais\groq_key.txt`). Já não sobe com o Windows e não interfere em nada. Ordem segura:
+   gerar chave nova no console da Groq → colocar nos dois apps (a janela cifra) → conferir que dita →
+   **só então** revogar a antiga e apagar a pasta velha.
 6. ~~**Git privado**~~ **FEITO na E7** — repositório privado no ar com 37 arquivos.
