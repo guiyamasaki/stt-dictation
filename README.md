@@ -8,17 +8,6 @@ Clone funcional do Wispr Flow / Handy, com duas diferenças deliberadas: usa a s
 (sem assinatura mensal) e **fecha o microfone no instante em que você solta a tecla** — em headset
 Bluetooth, isso devolve o áudio bom na hora.
 
-## Estado do projeto
-
-| Etapa | Estado |
-|---|---|
-| 1. Documento | ✅ concluído (`docs/01-documentacao.md`) |
-| 2. Plano | ✅ aprovado (`docs/02-plano.md`) |
-| 3. Código | 🟡 em andamento |
-| 4. Produção (instalador) | ⚪ pendente |
-
-O acompanhamento fica em `docs/00-STATUS.md`.
-
 ## Como funciona
 
 1. Segure a tecla (padrão `F4`).
@@ -35,7 +24,7 @@ O acompanhamento fica em `docs/00-STATUS.md`.
 C:\Users\gui_y\anaconda3\python.exe -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 
-# testes automaticos (37 checagens, sem microfone)
+# testes automaticos (41 checagens, sem microfone)
 .venv\Scripts\python.exe tools\selftest.py
 # com teste de transcricao real:
 .venv\Scripts\python.exe tools\selftest.py --wav amostra.wav
@@ -66,7 +55,7 @@ A chave é amarrada ao seu usuário do Windows: nem outro usuário da mesma máq
 ```
 src/stt/
   app.py            orquestra tudo (bandeja + teclas + audio + transcricao + interface)
-  config.py         19 parametros, cada um com a propria documentacao
+  config.py         20 parametros, cada um com a propria documentacao
   secrets_store.py  chave cifrada no Cofre do Windows (DPAPI via ctypes)
   audio.py          microfone, stream "quente", pre-roll, bipe proprio
   transcribe.py     Groq/Whisper com repeticao, backoff e cancelamento
@@ -84,7 +73,9 @@ src/stt/
     assistente.py     assistente de primeira execucao (4 passos)
     estilo.py         tema, cores e cabecalho escuro
 tools/              selftest, gerador de icone, guia, atalhos, reiniciar
-docs/               documento, plano e status
+build/              empacotamento: PyInstaller, instalador Inno e montagem do portatil
+legado/v1/          o codigo da versao original (1), sem nenhum segredo — so memoria
+docs/               documento do produto, plano e acompanhamento (00-STATUS.md)
 ```
 
 ## Decisões de projeto (e o porquê)

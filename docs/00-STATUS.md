@@ -6,9 +6,9 @@
 | # | Etapa | Estado | O que significa estar concluída |
 |---|---|---|---|
 | 1 | **Documento** | ✅ **concluído** | Está escrito o que o app é, o que faz, o que não faz, e as decisões com o porquê. Nome mantido: **STT Dictation** |
-| 2 | **Plano** | 🟡 **em andamento** | Está escrito como se executa: arquitetura, etapas de trabalho, riscos, testes, critérios de aceite |
+| 2 | **Plano** | ✅ **concluído e executado** | Estava escrito como se executa: arquitetura, etapas, riscos, testes e critérios de aceite. Executado até o fim |
 | 3 | **Código** | ✅ **concluída** — E1 revertida · E2, E3, E4, E5, E7 e E8 concluídas | Implementado e testado no ambiente de desenvolvimento |
-| 4 | **Produção** | 🟡 **em andamento** — versão 2.0.0 publicada | `.exe` empacotado, instalador e aviso sobre a v1 antiga |
+| 4 | **Produção** | ✅ **concluída** — versão 2.2.0 publicada | `.exe`, instalador, pacote portátil, Releases e aviso sobre a v1. Falta só a E6: o teste no notebook |
 
 ## Nota honesta sobre a ordem
 
