@@ -17,6 +17,56 @@ Bluetooth, isso devolve o áudio bom na hora.
 
 `Esc` cancela a fala · `Ctrl+Shift+Q` encerra o app · o ícone na bandeja mostra o estado.
 
+## Como instalar (para usar)
+
+1. Baixe o instalador mais recente em **Releases → `STT-Dictation-Setup-<versao>.exe`**.
+2. O Windows vai avisar **"Windows protegeu seu PC"**. É esperado: o programa não tem assinatura
+   digital. Clique em **Mais informações → Executar assim mesmo**.
+3. Siga o instalador. Ele instala **só para o seu usuário**
+   (`%LOCALAPPDATA%\Programs\STTDictation`) e **não pede senha de administrador**.
+4. Na primeira execução o assistente abre e pede a sua chave da Groq — com o passo a passo na própria
+   tela e um botão que já abre o site.
+
+### O que a máquina precisa
+
+| | |
+|---|---|
+| **Windows** | 10 ou 11, 64 bits |
+| **Python** | **não precisa** — o app traz o próprio Python 3.13 e todas as bibliotecas dentro dele |
+| **Administrador** | não precisa |
+| **Internet** | só para transcrever (o áudio vai para a Groq no momento do ditado) |
+
+O programa ocupa ~87 MB em 1075 arquivos, dentro da pasta do usuário.
+
+### Atualizar
+
+Rode o instalador da versão nova **por cima**: ele atualiza no lugar, sem duplicar nada e sem mexer na
+sua configuração nem na sua chave.
+
+### Versão portátil (sem instalar)
+
+Baixe o `.zip` em vez do instalador, extraia numa pasta e rode o `STTDictation.exe`. Com o arquivo
+`portatil.txt` junto, configuração, chave e histórico ficam numa pasta `dados` ao lado do executável —
+nada é escrito no `%APPDATA%`. Apague o `portatil.txt` para ele voltar ao padrão do Windows.
+
+### Desinstalar
+
+Menu Iniciar → **Desinstalar o STT Dictation**. Ele remove o programa e os atalhos, e pergunta se você
+quer apagar também a configuração, a chave e o histórico — a resposta padrão é **Não**.
+
+## Nomes próprios e jargões
+
+O Whisper não conhece o nome da sua empresa. A aba **Ditado** tem dois campos que resolvem isso, e
+eles funcionam de formas diferentes:
+
+- **Nomes próprios e jargões** — lista de palavras-chave que vai junto com o áudio, como dica. Melhora
+  a chance, mas **não garante**.
+- **Correções** — regras `errado = certo`, uma por linha, aplicadas ao texto depois de transcrever
+  (ex: `Dira = Jira`). Como é regra, o resultado é sempre igual.
+
+Detalhes e o cuidado com palavras que também existem em português normal: veja as
+[notas da versão](docs/notas-versao-2.2.0.md).
+
 ## Desenvolvimento
 
 ```powershell
