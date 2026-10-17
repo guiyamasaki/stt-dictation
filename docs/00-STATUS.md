@@ -7,7 +7,7 @@
 |---|---|---|---|
 | 1 | **Documento** | ✅ **concluído** | Está escrito o que o app é, o que faz, o que não faz, e as decisões com o porquê. Nome mantido: **STT Dictation** |
 | 2 | **Plano** | 🟡 **em andamento** | Está escrito como se executa: arquitetura, etapas de trabalho, riscos, testes, critérios de aceite |
-| 3 | **Código** | ✅ **concluída** — E1 revertida · E2, E3, E4, E5 e E7 concluídas | Implementado e testado no ambiente de desenvolvimento |
+| 3 | **Código** | ✅ **concluída** — E1 revertida · E2, E3, E4, E5, E7 e E8 concluídas | Implementado e testado no ambiente de desenvolvimento |
 | 4 | **Produção** | 🟡 **em andamento** — versão 2.0.0 publicada | `.exe` empacotado, instalador e aviso sobre a v1 antiga |
 
 ## Nota honesta sobre a ordem
@@ -166,6 +166,37 @@ Foram achados testando de verdade (instalando, e não só compilando):
    microfone **falharia em qualquer máquina** com a configuração padrão.
 2. `tools/reiniciar.ps1` usava `$instalado` como variável — mesmo nome do parâmetro `-Instalado`.
    PowerShell não diferencia maiúsculas: tentava guardar texto dentro de um switch e quebrava.
+
+## E8 — CONCLUÍDA (nomes próprios e jargões)
+
+Problema real do usuário: "DigiAge" saía como "de Giaji"/"DGG" e "Jira" saía como "Gira".
+
+**Teste antes de decidir** — áudio gerado com a voz do Windows (Microsoft Maria) e enviado de
+verdade para a Groq, duas vezes:
+
+| | o que voltou |
+|---|---|
+| falado | "...lancei as horas no **Jira** e o cliente **DigiAge** já aprovou... uma **issue** nova no Jira para o pessoal da **DigiAge**" |
+| **sem** o campo de vocabulário | "...no **Dira** e o cliente **de Giaji** já aprovou... uma **Ixo** nova no **Dira** para o pessoal da **DGiaji**" |
+| **com** o campo de vocabulário | "...no **Dira** e o cliente **DigiAge** já aprovou... uma **issue** nova no **Dira** para o pessoal da **DigiAge**" |
+
+Conclusão **medida**: o vocabulário conserta nomes de empresa (DigiAge, 2 de 2) e jargão
+(issue/sprint), mas **não** conserta "Jira → Dira" — o prompt é *tendência*, não regra. Por isso
+ficaram **duas camadas**:
+
+1. `context_prompt` (já existia, campo "Nomes próprios e jargões"): lista de palavras-chave enviada
+   como `prompt` para o Whisper. Custa parte dos ~224 tokens de contexto do modelo.
+2. `correcoes` (**novo**): regras `errado = certo`, uma por linha, aplicadas ao texto **depois** de
+   transcrever e **antes** de colar. Determinístico.
+
+Como o `correcoes` funciona: casa **palavra inteira** (`(?<!\w)…(?!\w)`), ignora maiúsculas, aplica
+as regras **mais longas primeiro** (para `de Giaji` vencer `Giaji`), aceita `#` para comentário e usa
+função no `subn` para o lado direito não passar por interpretação de escape. **Privacidade**: a lista
+pode conter nome de cliente, então o log registra apenas a *quantidade* de correções, nunca o texto.
+
+Verificado: 8 checagens novas no autoteste (incluindo "não estraga gira / girou") e um teste de
+encanamento que roda o caminho real de processamento com transcrição simulada, provando que o texto
+que chega para colar é o corrigido.
 
 ## Próximos passos — E6 (instalar no notebook)
 

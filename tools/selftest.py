@@ -78,6 +78,36 @@ def teste_config() -> None:
     checar("guia nao mostra a chave da API", "gsk_" not in guia)
 
 
+def teste_correcoes() -> None:
+    print("\n== correcoes do texto (o que o Whisper insiste em errar)")
+    regras = ("# comentario ignorado\nDira = Jira\nde Giaji = DigiAge\n"
+              "DGiaji = DigiAge\nlinha sem sinal de igual\n")
+
+    saida, n = transcribe.aplicar_correcoes("lancei horas no Dira e o de Giaji aprovou", regras)
+    checar("corrige o nome errado", "Jira" in saida and "DigiAge" in saida, f'"{saida}"')
+    checar("conta as substituicoes", n == 2, f"{n} substituicoes")
+
+    saida2, _ = transcribe.aplicar_correcoes("DIRA, dira e Dira", regras)
+    checar("nao diferencia maiusculas", saida2.count("Jira") == 3, f'"{saida2}"')
+
+    saida3, _ = transcribe.aplicar_correcoes("o gira-gira girou e o gira parou no Dira", regras)
+    checar("casa palavra inteira (nao estraga gira/girou)",
+           "gira-gira" in saida3 and "girou" in saida3 and "Jira" in saida3, f'"{saida3}"')
+
+    saida4, n4 = transcribe.aplicar_correcoes("texto limpo", "")
+    checar("sem regras nao muda nada", saida4 == "texto limpo" and n4 == 0)
+
+    saida5, _ = transcribe.aplicar_correcoes("o de Giaji novo", "Giaji = DigiAge\nde Giaji = DigiAge")
+    checar("regra mais longa vence", saida5 == "o DigiAge novo", f'"{saida5}"')
+
+    vazio, nv = transcribe.aplicar_correcoes("", regras)
+    checar("texto vazio nao quebra", vazio == "" and nv == 0)
+
+    # a lista pode ter nome de cliente: o parametro e' documentado, o CONTEUDO nao vaza
+    nomes = [c["nome"] for c in config.documentacao()]
+    checar("correcoes e' parametro documentado", "correcoes" in nomes)
+
+
 def teste_cofre() -> None:
     print("\n== cofre do Windows (DPAPI) ==")
     segredo = "gsk_teste_1234567890abcdefghij"
@@ -196,6 +226,7 @@ def main() -> int:
 
     print(f"Python: {sys.version.split()[0]}  |  pasta de dados: {paths.pasta_dados()}")
     teste_config()
+    teste_correcoes()
     teste_cofre()
     teste_chave_instalada()
     teste_audio()

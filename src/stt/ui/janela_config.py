@@ -140,6 +140,15 @@ class JanelaConfig(tk.Toplevel):
         self.txt_contexto = tk.Text(aba, height=4, width=62, wrap="word")
         self.txt_contexto.pack(fill="x")
 
+        ttk.Separator(aba).pack(fill="x", pady=10)
+        ttk.Label(aba, text="Correções (aquilo que ele insiste em errar)").pack(anchor="w")
+        self._ajuda(aba, "Uma regra por linha, no formato  errado = certo.  "
+                         "Ex:  Dira = Jira.  Vale a palavra inteira, sem ligar para "
+                         "maiúsculas, e dá para corrigir duas palavras juntas:  "
+                         "de Giaji = DigiAge.  É regra, não sugestão: o resultado é sempre igual.")
+        self.txt_correcoes = tk.Text(aba, height=4, width=62, wrap="word")
+        self.txt_correcoes.pack(fill="x")
+
     # ── aba 2: audio ─────────────────────────────────────────────────────
     def _aba_audio(self) -> None:
         aba = ttk.Frame(self.abas, padding=14)
@@ -274,6 +283,8 @@ class JanelaConfig(tk.Toplevel):
                                  "Turbo — mais rápido (recomendado)"))
         self.txt_contexto.delete("1.0", "end")
         self.txt_contexto.insert("1.0", c.context_prompt)
+        self.txt_correcoes.delete("1.0", "end")
+        self.txt_correcoes.insert("1.0", c.correcoes)
 
         self.recarregar_mics()
         self.var_beep.set(c.beep)
@@ -312,6 +323,7 @@ class JanelaConfig(tk.Toplevel):
             language=IDIOMAS.get(self.var_idioma.get(), "pt"),
             model=MODELOS_ROTULO.get(self.var_modelo.get(), cfg_mod.MODELOS[0]),
             context_prompt=self.txt_contexto.get("1.0", "end").strip(),
+            correcoes=self.txt_correcoes.get("1.0", "end").strip(),
             input_device="" if mic == PADRAO_MIC else mic,
             beep=bool(self.var_beep.get()),
             beep_volume=round(self.var_volume.get()) / 100.0,

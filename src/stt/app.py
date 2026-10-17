@@ -164,6 +164,11 @@ class App:
                 self.bandeja.notificar(explicacao)
                 return
 
+            texto, quantas_correcoes = transcribe.aplicar_correcoes(texto, self.cfg.correcoes)
+            if quantas_correcoes:
+                # privacidade: registra SO a quantidade — as regras podem ter nome de cliente
+                log.info("apliquei %d correcao(oes) de vocabulario", quantas_correcoes)
+
             if self._cancelar.is_set() or not texto:
                 log.info("nada transcrito (vazio ou cancelado)")
                 self.bandeja.estado("pronto", "nada reconhecido")

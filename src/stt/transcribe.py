@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import io
 import logging
+import re
 import threading
 import wave
 
@@ -101,6 +102,39 @@ def transcrever(
     if ultimo_erro is None:
         raise RuntimeError("transcricao falhou sem erro registrado")
     raise ultimo_erro
+
+
+def aplicar_correcoes(texto: str, correcoes: str) -> tuple[str, int]:
+    """Aplica as regras "errado = certo" escritas pelo usuario.
+
+    Devolve o texto corrigido e quantas substituicoes aconteceram. Regras mais longas
+    primeiro, para "de Giaji" vencer "Giaji". Casa palavra inteira (sem tocar em pedaco
+    de outra palavra) e nao diferencia maiusculas. Linhas vazias ou com # sao ignoradas.
+    """
+    if not texto or not correcoes or not correcoes.strip():
+        return texto, 0
+
+    regras: list[tuple[str, str]] = []
+    for linha in correcoes.splitlines():
+        linha = linha.strip()
+        if not linha or linha.startswith("#") or "=" not in linha:
+            continue
+        errado, _, certo = linha.partition("=")
+        errado, certo = errado.strip(), certo.strip()
+        if errado and certo:
+            regras.append((errado, certo))
+    if not regras:
+        return texto, 0
+
+    regras.sort(key=lambda par: len(par[0]), reverse=True)
+
+    quantas = 0
+    for errado, certo in regras:
+        padrao = re.compile(r"(?<!\w)" + re.escape(errado) + r"(?!\w)", re.IGNORECASE)
+        # funcao no lugar da string: o "certo" nao passa por interpretacao de escape
+        texto, n = padrao.subn(lambda _m, _c=certo: _c, texto)
+        quantas += n
+    return texto, quantas
 
 
 def explicar_erro(erro: Exception) -> str:

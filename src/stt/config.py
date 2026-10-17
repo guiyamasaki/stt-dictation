@@ -57,6 +57,14 @@ class Config:
         "Ex de uso: 'Kingdom Come Deliverance, Roblox, Groq, RTSS'.",
         "texto livre",
     )
+    correcoes: str = _campo(
+        "",
+        "Regras de correção aplicadas depois de transcrever, uma por linha, no formato "
+        "`errado = certo`. Serve para nomes que o Whisper insiste em errar (ex: Dira = Jira). "
+        "Casa a palavra inteira, sem diferenciar maiúsculas, e aceita expressões de duas "
+        "palavras (ex: de Giaji = DigiAge).",
+        "ex: Dira = Jira",
+    )
     input_device: str = _campo(
         "",
         "Trecho do nome do microfone. Vazio = usa o padrão do Windows.",
