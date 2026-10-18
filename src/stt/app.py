@@ -118,9 +118,9 @@ class App:
         log.warning("microfone entregando silencio digital (pico %.5f) — provavel mudo/desconexao",
                     pico)
         self.bandeja.notificar(
-            "O microfone está aberto mas não está entregando som nenhum. "
-            "Confira o botão de mudo do headset e, se precisar, desconecte e conecte o "
-            "Bluetooth de novo."
+            "O microfone está aberto mas não está entregando som nenhum. Desligue e ligue o "
+            "headset — o áudio continua saindo, mas o microfone dele às vezes trava — ou "
+            "desconecte e conecte o Bluetooth de novo."
         )
 
     def cancelar_gravacao(self) -> None:

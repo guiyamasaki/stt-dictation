@@ -101,6 +101,11 @@ Ser honesto aqui evita promessa quebrada depois:
    app que não está elevado. Solução: o modo "só copiar".
 6. **Precisa de internet** para transcrever. Não existe modo offline sem baixar um modelo pesado —
    fora do escopo.
+7. **O microfone de headset Bluetooth pode travar sozinho, sem afetar o áudio de saída.** São
+   caminhos separados no Bluetooth (saída = A2DP, microfone = Hands-Free): o headset continua
+   tocando música normalmente e, ao mesmo tempo, entrega silêncio absoluto no microfone. O app
+   detecta (silêncio digital, muito abaixo do ruído natural da sala) e avisa o que fazer:
+   desligar e ligar o headset. Nenhum software do lado do PC destrava isso — é o aparelho.
 
 ## 8. Decisões já tomadas (e o porquê)
 

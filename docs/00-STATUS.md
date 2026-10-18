@@ -229,6 +229,31 @@ o stream falha) e prova o conserto (o Gravador abre e o teste de microfone mede 
 checagens novas no autoteste. Também corrigida uma checagem antiga que procurava a chave da v1 —
 pasta que foi apagada de propósito na limpeza de segurança.
 
+## 2.2.2 — CONCLUÍDA (diagnóstico do microfone mudo)
+
+Relatado pelo usuário: depois de desligar e ligar o PC, o app voltou a falhar — mas era **outra
+coisa**. Medição feita aqui mostrou que **todos** os microfones entregavam silêncio digital (zero
+exato até no caminho direto de hardware), inclusive num processo independente do app: o headset
+Bluetooth estava com o **microfone travado**, enquanto o áudio de saída continuava normal (são
+caminhos separados: saída = A2DP, microfone = Hands-Free). Desligar e ligar o headset resolveu.
+
+O que o usuário via era *"nada reconhecido"* — sem pista nenhuma de que o problema era o aparelho.
+Então o app passou a separar os dois casos, com valores medidos nesta máquina:
+
+| Situação | Pico medido |
+|---|---|
+| Sala quieta, microfone bom | ~0,0002 |
+| Microfone travado (silêncio digital) | ~0,00003 |
+| Fala normal | 0,05 a 0,5 |
+
+-  e .
+- Bandeja mostra "microfone mudo?" e notifica (no máximo 1× a cada 5 min) com a instrução certa:
+  **desligar e ligar o headset** (a primeira versão da mensagem mandava conferir o botão de mudo —
+  o headset do usuário não tem esse botão, e foi corrigido).
+- O teste de microfone da janela dá o mesmo veredito.
+- Documentado como limitação conhecida (README e documento do produto): nenhum software do lado do
+  PC destrava isso, é o aparelho.
+
 ## Próximos passos — E6 (instalar no notebook)
 
 O que a investigação do código apontou, em ordem de importância:

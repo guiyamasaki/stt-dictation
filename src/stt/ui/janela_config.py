@@ -425,8 +425,8 @@ class JanelaConfig(tk.Toplevel):
                 foreground=estilo.LARANJA)
         elif audio.microfone_esta_mudo(pico):
             self.aviso_mic.config(
-                text="O microfone abriu mas não está entregando som nenhum — confira o botão "
-                     "de mudo do headset e, se precisar, reconecte o Bluetooth.",
+                text="O microfone abriu mas não está entregando som nenhum. Desligue e ligue o "
+                     "headset: o áudio dele pode estar normal, o microfone é que trava.",
                 foreground=estilo.VERMELHO)
         else:
             self.aviso_mic.config(
