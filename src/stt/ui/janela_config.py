@@ -423,6 +423,11 @@ class JanelaConfig(tk.Toplevel):
                 text=f"Captou, mas baixinho (nível {pico * 100:.1f}%). Chegue mais perto do "
                      f"microfone ou aumente o ganho no Windows.",
                 foreground=estilo.LARANJA)
+        elif audio.microfone_esta_mudo(pico):
+            self.aviso_mic.config(
+                text="O microfone abriu mas não está entregando som nenhum — confira o botão "
+                     "de mudo do headset e, se precisar, reconecte o Bluetooth.",
+                foreground=estilo.VERMELHO)
         else:
             self.aviso_mic.config(
                 text="Não captou nada. Confira se o microfone certo está escolhido acima.",

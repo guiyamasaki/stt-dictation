@@ -108,6 +108,16 @@ def teste_correcoes() -> None:
     checar("correcoes e' parametro documentado", "correcoes" in nomes)
 
 
+def teste_microfone_mudo() -> None:
+    """Diferencia 'ninguem falou' de 'microfone nao entrega audio' (valores medidos aqui)."""
+    print("\n== microfone mudo x ninguem falou")
+    checar("zero digital conta como mudo", audio.microfone_esta_mudo(0.00003))
+    checar("pico 0.0 conta como mudo", audio.microfone_esta_mudo(0.0))
+    checar("silêncio de sala com mic bom NAO conta como mudo",
+           not audio.microfone_esta_mudo(0.0002))
+    checar("fala normal NAO conta como mudo", not audio.microfone_esta_mudo(0.05))
+
+
 def teste_cache_microfone() -> None:
     """A cache do padrao pode congelar em -1 (app sobe antes do Bluetooth) — tem que se virar.
 
@@ -256,6 +266,7 @@ def main() -> int:
     print(f"Python: {sys.version.split()[0]}  |  pasta de dados: {paths.pasta_dados()}")
     teste_config()
     teste_correcoes()
+    teste_microfone_mudo()
     teste_cache_microfone()
     teste_cofre()
     teste_chave_instalada()

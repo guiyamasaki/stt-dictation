@@ -145,6 +145,17 @@ def beep(frequencia: int = 700, ms: int = 80, volume: float = 0.15) -> None:
     threading.Thread(target=_tocar, daemon=True).start()
 
 
+# Abaixo disso o microfone nao esta entregando audio de verdade (mudo, headset com o mic
+# desligado, perfil Bluetooth fora). Nao se confunde com "ninguem falou": o silencio de uma
+# sala com microfone bom mede ~0.0002, e um microfone morto mede zero digital (~0.00003).
+SILENCIO_DIGITAL = 0.0001
+
+
+def microfone_esta_mudo(pico: float) -> bool:
+    """True quando o nivel indica microfone mudo/desligado, e nao apenas falta de fala."""
+    return pico < SILENCIO_DIGITAL
+
+
 def microfone_padrao() -> int | None:
     """Indice do microfone padrao do sistema, consultado AO VIVO.
 

@@ -86,6 +86,7 @@ class App:
         self._root: tk.Tk | None = None
         self._janela = None
         self._pedidos: queue.Queue[str] = queue.Queue()
+        self._ultimo_aviso_mudo = 0.0
         self._abrir_no_inicio = abrir_no_inicio
         self._abrir_assistente_no_inicio = assistente
         self._assistente = None
@@ -107,6 +108,20 @@ class App:
                 return
             self._estado = PROCESSANDO
         threading.Thread(target=self._processar, name="processar", daemon=True).start()
+
+    def _avisar_microfone_mudo(self, pico: float) -> None:
+        """Avisa que o microfone esta aberto mas sem entregar som (no maximo 1x a cada 5 min)."""
+        agora = time.monotonic()
+        if agora - self._ultimo_aviso_mudo < 300:
+            return
+        self._ultimo_aviso_mudo = agora
+        log.warning("microfone entregando silencio digital (pico %.5f) — provavel mudo/desconexao",
+                    pico)
+        self.bandeja.notificar(
+            "O microfone está aberto mas não está entregando som nenhum. "
+            "Confira o botão de mudo do headset e, se precisar, desconecte e conecte o "
+            "Bluetooth de novo."
+        )
 
     def cancelar_gravacao(self) -> None:
         with self._trava:
@@ -149,9 +164,14 @@ class App:
             # (ex: "Legenda por ..."). Se ninguém falou, nem gasta uma chamada de API.
             pico = float(np.abs(pcm).max()) if len(pcm) else 0.0
             if pico < self.cfg.silence_threshold:
-                log.info("audio sem fala (pico %.4f < %.4f), ignorado",
+                log.info("audio sem fala (pico %.5f < %.4f), ignorado",
                          pico, self.cfg.silence_threshold)
-                self.bandeja.estado("pronto", "sem fala")
+                if audio.microfone_esta_mudo(pico):
+                    # nao e' "ninguem falou": o microfone nao esta entregando som nenhum
+                    self.bandeja.estado("erro", "microfone mudo?")
+                    self._avisar_microfone_mudo(pico)
+                else:
+                    self.bandeja.estado("pronto", "sem fala")
                 return
             log.info("volume da fala: pico %.3f em %.1fs", pico, duracao)
 
