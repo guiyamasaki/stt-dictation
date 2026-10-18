@@ -246,7 +246,8 @@ Então o app passou a separar os dois casos, com valores medidos nesta máquina:
 | Microfone travado (silêncio digital) | ~0,00003 |
 | Fala normal | 0,05 a 0,5 |
 
--  e .
+- `audio.SILENCIO_DIGITAL = 0.0001` e `audio.microfone_esta_mudo(pico)` — a regra, com os dois casos
+  cobertos pelo autoteste (48 checagens).
 - Bandeja mostra "microfone mudo?" e notifica (no máximo 1× a cada 5 min) com a instrução certa:
   **desligar e ligar o headset** (a primeira versão da mensagem mandava conferir o botão de mudo —
   o headset do usuário não tem esse botão, e foi corrigido).
