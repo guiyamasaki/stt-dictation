@@ -73,6 +73,85 @@ def resolver_dispositivo(escolha: str | None) -> int | None:
     return candidatos[0].indice
 
 
+# ── cadeia de microfones (quando o escolhido nao esta disponivel) ────────
+# Caso real: headset Bluetooth desligado. O Windows tira o aparelho da lista, mas
+# a config continua apontando para ele (ou o padrao do sistema era ele) — e o app
+# parava no "nao consegui abrir o microfone" em vez de usar o microfone do notebook.
+PALAVRAS_FANTASMA = (
+    "mapeador de som", "sound mapper", "driver de captura de som primário",
+    "primary sound capture", "mixagem estéreo", "stereo mix", "what u hear",
+    "loopback", "alto-falante", "speaker", "monitor of",
+)
+PALAVRAS_INTERNO = (
+    "microfone", "microphone", "grupo de microfones", "microphone array",
+    "realtek", "intel", "smart sound", "internal",
+)
+
+
+def _ignorado(nome: str) -> bool:
+    """True para entrada que nao serve como microfone de ditado (mapeador, loopback)."""
+    n = nome.lower()
+    return any(p in n for p in PALAVRAS_FANTASMA)
+
+
+def _nota_interno(nome: str) -> int:
+    """0 = parece microfone interno, 1 = outros, 2 = mapeador/loopback. Menor e' melhor."""
+    if _ignorado(nome):
+        return 2
+    n = nome.lower()
+    return 0 if any(p in n for p in PALAVRAS_INTERNO) else 1
+
+
+def _existe_entrada(indice: int | None) -> bool:
+    """True se o indice ainda e' um aparelho de entrada de verdade AGORA."""
+    if indice is None or not isinstance(indice, int) or indice < 0:
+        return False
+    try:
+        return int(sd.query_devices(indice).get("max_input_channels", 0)) > 0
+    except Exception:
+        return False
+
+
+def cadeia_de_dispositivos(escolha: str | None = None) -> list[int]:
+    """Ordem de tentativa quando o microfone preferido nao abre.
+
+    1. o que a config pediu (se ainda existir)
+    2. o padrao do Windows, validado contra a lista viva
+    3. microfones internos (o do notebook), MME primeiro
+    4. qualquer outra entrada valida
+    """
+    cadeia: list[int] = []
+
+    escolhido = resolver_dispositivo(escolha)
+    if _existe_entrada(escolhido):
+        cadeia.append(int(escolhido))
+
+    padrao = microfone_padrao()
+    if _existe_entrada(padrao) and not _ignorado(_nome_dispositivo(padrao)):
+        cadeia.append(int(padrao))
+
+    vivos = [d for d in listar_dispositivos() if not _ignorado(d.nome)]
+    vivos.sort(key=lambda d: (_nota_interno(d.nome), d.api_indice != 0, d.indice))
+    cadeia += [d.indice for d in vivos]
+
+    vistos: set[int] = set()
+    unicos: list[int] = []
+    for i in cadeia:
+        if i not in vistos:
+            vistos.add(i)
+            unicos.append(i)
+    return unicos
+
+
+def _nome_dispositivo(indice: int | None) -> str:
+    if indice is None:
+        return ""
+    try:
+        return str(sd.query_devices(indice)["name"])
+    except Exception:
+        return ""
+
+
 def medir_pico(dispositivo: int | str | None = None, segundos: float = 3.0) -> float:
     """Grava um trecho curto e devolve o pico (0.0 a 1.0).
 
@@ -170,8 +249,11 @@ def microfone_padrao() -> int | None:
     except Exception as e:
         log.warning("nao consegui ler o microfone padrao: %s", e)
         return None
+    if isinstance(padrao, int) and padrao >= 0 and _existe_entrada(padrao):
+        return int(padrao)
     if isinstance(padrao, int) and padrao >= 0:
-        return padrao
+        # o aparelho padrao saiu da lista (headset Bluetooth desligado, por exemplo)
+        log.info("microfone padrao %s nao existe mais na lista; consultando o PortAudio", padrao)
 
     # cache invalida (-1 ou None): pergunta direto ao PortAudio, que responde na hora
     try:
@@ -180,6 +262,9 @@ def microfone_padrao() -> int | None:
         log.warning("nao consegui consultar o microfone padrao no PortAudio: %s", e)
         return None
     if atual < 0:
+        return None
+    if not _existe_entrada(atual):
+        log.warning("padrao do PortAudio (%s) tambem nao e' um microfone valido", atual)
         return None
     try:
         # conserta entrada e saida de uma vez (as duas podem ter congelado em -1)
@@ -243,6 +328,9 @@ class Gravador:
         self._beep_params: tuple[int, int, float] = (700, 80, 0.15)
         # True depois que o mic entregou audio real pelo menos uma vez
         self.ja_captou = threading.Event()
+        # True quando o microfone preferido nao abriu e o app caiu no reserva
+        self._usou_fallback = False
+        self._dispositivo_em_uso: int | None = None
 
     # ── ciclo de vida ────────────────────────────────────────────────────
     def abrir(self) -> None:
@@ -263,13 +351,29 @@ class Gravador:
         log.info("gravador encerrado")
 
     # ── stream ───────────────────────────────────────────────────────────
+    def _candidatos(self) -> list[int]:
+        """Ordem de tentativa: o preferido primeiro, depois a cadeia de reserva."""
+        cadeia: list[int] = []
+        if _existe_entrada(self.dispositivo):
+            cadeia.append(int(self.dispositivo))
+        for i in cadeia_de_dispositivos(None):
+            if i not in cadeia:
+                cadeia.append(i)
+        return cadeia
+
+    def _preferido(self) -> int | None:
+        """Qual aparelho o app *queria* usar (para saber se caiu no reserva)."""
+        if _existe_entrada(self.dispositivo):
+            return int(self.dispositivo)
+        return microfone_padrao()
+
     def _abrir_stream(self) -> bool:
-        for tentativa in (1, 2):
-            dispositivo = self.dispositivo
-            if dispositivo is None:
-                # resolve SEMPRE na hora: "padrao do Windows" pode mudar (headset conectado
-                # depois do boot, ou outro aparelho escolhido no Windows)
-                dispositivo = microfone_padrao()
+        preferido = self._preferido()
+        candidatos = self._candidatos()
+        recarregado = False
+        posicao = 0
+        while posicao < len(candidatos):
+            dispositivo = candidatos[posicao]
             try:
                 self._stream = sd.InputStream(
                     samplerate=self.sr, channels=1, dtype="float32",
@@ -277,19 +381,30 @@ class Gravador:
                 )
                 self._stream.start()
                 self._erro = None
-                log.info("microfone aberto (dispositivo=%s)",
-                         dispositivo if dispositivo is not None else "padrao do sistema")
+                self._dispositivo_em_uso = dispositivo
+                self._usou_fallback = dispositivo != preferido
+                if self._usou_fallback:
+                    log.warning(
+                        "microfone preferido indisponivel (%s); usando '%s' (dispositivo=%s)",
+                        preferido, _nome_dispositivo(dispositivo), dispositivo,
+                    )
+                else:
+                    log.info("microfone aberto (dispositivo=%s)", dispositivo)
                 return True
             except Exception as e:
                 self._erro = str(e)
                 self._stream = None
-                if tentativa == 1:
+                log.info("nao abriu o microfone %s (%s)", dispositivo, e)
+                if not recarregado:
                     # pode ser lista velha do PortAudio: o aparelho pode ter aparecido agora
-                    log.info("nao abriu o microfone (%s); recarregando a lista e tentando de novo", e)
+                    log.info("recarregando a lista de dispositivos de audio e reavaliando")
                     recarregar_dispositivos()
+                    recarregado = True
+                    candidatos = self._candidatos()
+                    posicao = 0
                     continue
-                log.exception("nao consegui abrir o microfone")
-                return False
+                posicao += 1
+        log.error("nenhum microfone abriu (ultimo erro: %s)", self._erro)
         return False
 
     def _fechar_stream(self) -> None:
@@ -394,3 +509,11 @@ class Gravador:
 
     def erro(self) -> str | None:
         return self._erro
+
+    def usou_fallback(self) -> bool:
+        """True quando o microfone preferido nao abriu e o app caiu no reserva."""
+        return self._usou_fallback
+
+    def dispositivo_em_uso(self) -> int | None:
+        """Indice do microfone que esta realmente captando (None = nenhum aberto)."""
+        return self._dispositivo_em_uso

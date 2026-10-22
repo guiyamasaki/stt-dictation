@@ -101,6 +101,37 @@ class Config:
         "evita o Whisper inventar frases do nada.",
         "0.0 a 0.2",
     )
+    vad: bool = _campo(
+        True,
+        "Corta o silêncio do começo e do fim da gravação antes de enviar. Ligado, evita o "
+        "Whisper inventar frase no silêncio (\"Legenda Adriana Zanotto\", \"Obrigado.\") em "
+        "ditado longo, e ainda deixa o áudio menor para enviar.",
+        "true · false",
+    )
+    vad_folga_ms: int = _campo(
+        200,
+        "Quanto de áudio fica antes e depois da fala quando o silêncio é cortado. Serve para "
+        "não comer o ataque da primeira palavra nem a última sílaba.",
+        "50 a 1000",
+    )
+    vad_piso_min: float = _campo(
+        0.0008,
+        "Nível mínimo (RMS) para considerar que existe fala. Silêncio de sala com microfone bom "
+        "mede ~0.0002 e o chiado de headset Bluetooth fica parecido — abaixo disto é ruído, não voz.",
+        "0.0002 a 0.01",
+    )
+    filtrar_artefatos: bool = _campo(
+        True,
+        "Remove do texto as frases que são crédito de legenda inventado pelo Whisper "
+        "(ex: \"Legenda Adriana Zanotto\"). A rede de segurança do VAD.",
+        "true · false",
+    )
+    artefatos: str = _campo(
+        "",
+        "Padrões extras (expressões regulares, uma por linha) para descartar frases inventadas "
+        "no silêncio. Linhas com # são ignoradas.",
+        "ex: ^transcri[çc][ãa]o de",
+    )
     max_duration_s: int = _campo(120, "Corte de segurança: gravações maiores que isso são interrompidas.", "5 a 600")
     save_history: bool = _campo(
         False,
@@ -143,6 +174,8 @@ class Config:
         c.beep_ms = max(20, min(500, int(c.beep_ms)))
         c.min_duration_s = max(0.05, float(c.min_duration_s))
         c.silence_threshold = max(0.0, min(0.2, float(c.silence_threshold)))
+        c.vad_folga_ms = max(50, min(1000, int(c.vad_folga_ms)))
+        c.vad_piso_min = max(0.0002, min(0.01, float(c.vad_piso_min)))
         c.max_duration_s = max(5, int(c.max_duration_s))
         if c.theme not in ("auto", "light", "dark"):
             log.warning("tema invalido (%s), usando automatico", c.theme)

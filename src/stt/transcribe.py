@@ -104,6 +104,80 @@ def transcrever(
     raise ultimo_erro
 
 
+# ── creditos de legenda que o Whisper inventa no silencio ────────────────
+# Nao e' bug do app: e' alucinacao conhecida do Whisper em trecho sem fala
+# (discussao openai/whisper#1606). O VAD evita a causa; isto aqui e' a rede de
+# seguranca para o que escapar. Casa o COMEÇO da frase, entao "Legenda Adriana
+# Zanotto" e "Legenda por Sonia Ruberti" caem, mas uma frase sua que so mencione
+# a palavra legenda no meio continua passando.
+ARTEFATOS_PADRAO: tuple[str, ...] = (
+    r"^(legenda|legendas|legendado|legendada|legendar)\b",
+    r"^(subtitles?|subtitulado|subtitulos|sous-titres|subs)\b",
+    r"amara\.org",
+    r"fema\.gov",
+    r"^(muito\s+)?obrigad[oa]\s+por\s+assistir",
+    r"^(thanks?\s+for\s+watching|thank\s+you\s+for\s+watching)",
+    r"^(se\s+)?inscreva(-?se)?\b",
+    r"^(curta|deixe\s+o\s+like)\b.*(canal|v[ií]deo)",
+    r"^(revis[ãa]o|tradu[çc][ãa]o)\s+(de\s+|e\s+)?legendas",
+    r"^[aá]udio\s+transcrito\s+por",
+)
+
+
+def _sem_acento(texto: str) -> str:
+    """Minusculas e sem acento, para comparar com os padroes sem depender de grafia."""
+    import unicodedata
+
+    sem = unicodedata.normalize("NFKD", texto.lower())
+    return "".join(c for c in sem if not unicodedata.combining(c))
+
+
+# Pontuacao que sobra no fim da frase — em escapes para nao depender de caractere
+# ambiguo no arquivo (reticencias, travessao, aspas curvas).
+PONTUACAO_FINAL = " \t.,!?:;-\u2026\u2013\u2014\"'()[]{}\u201c\u201d\u2018\u2019"
+
+
+def limpar_artefatos(texto: str, extras: str = "") -> tuple[str, int]:
+    """Tira frases que sao credito de legenda inventado pelo Whisper.
+
+    Devolve o texto limpo e quantas frases sairam. Se sobrar vazio, o app trata
+    como "nada reconhecido" em vez de colar a invencao.
+
+    `extras` sao padroes a mais, um por linha (config do usuario); linhas vazias
+    ou com # sao ignoradas.
+    """
+    if not texto or not texto.strip():
+        return texto, 0
+
+    padroes = list(ARTEFATOS_PADRAO)
+    for linha in (extras or "").splitlines():
+        linha = linha.strip()
+        if linha and not linha.startswith("#"):
+            padroes.append(linha)
+    compilados = []
+    for p in padroes:
+        try:
+            compilados.append(re.compile(p, re.IGNORECASE))
+        except re.error as e:
+            log.warning("padrao de artefato invalido (%s): %s", p, e)
+
+    # quebra em frases: fim de frase ou linha nova
+    pedacos = re.split(r"(?<=[.!?…:;])\s+|\n+", texto)
+    mantidos: list[str] = []
+    removidos = 0
+    for pedaco in pedacos:
+        limpo = pedaco.strip()
+        if not limpo:
+            continue
+        alvo = _sem_acento(limpo).rstrip(PONTUACAO_FINAL)
+        if any(c.search(alvo) for c in compilados):
+            removidos += 1
+            log.info("artefato de silencio removido (%d caracteres)", len(limpo))
+            continue
+        mantidos.append(limpo)
+    return " ".join(mantidos).strip(), removidos
+
+
 def aplicar_correcoes(texto: str, correcoes: str) -> tuple[str, int]:
     """Aplica as regras "errado = certo" escritas pelo usuario.
 
