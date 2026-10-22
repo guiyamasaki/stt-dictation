@@ -17,6 +17,9 @@ Write-Output "=========================================="
 Write-Output "[1/4] limpando compilacoes anteriores"
 Remove-Item -Recurse -Force "$raiz\build\_pyinstaller", "$raiz\dist" -ErrorAction SilentlyContinue
 
+Write-Output "  atualizando a versao das propriedades do .exe"
+& $py "$raiz\tools\gerar_versao_info.py" | Select-Object -Last 1
+
 Write-Output "[2/4] compilando (leva de 1 a 2 minutos)"
 & $py -m PyInstaller --noconfirm --clean `
     --workpath "$raiz\build\_pyinstaller" `
