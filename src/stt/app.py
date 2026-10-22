@@ -26,6 +26,7 @@ from . import (
     secrets_store,
     single_instance,
     transcribe,
+    vad,
 )
 from . import (
     config as cfg_mod,
@@ -87,6 +88,7 @@ class App:
         self._janela = None
         self._pedidos: queue.Queue[str] = queue.Queue()
         self._ultimo_aviso_mudo = 0.0
+        self._ultimo_aviso_fallback = 0.0
         self._abrir_no_inicio = abrir_no_inicio
         self._abrir_assistente_no_inicio = assistente
         self._assistente = None
@@ -123,6 +125,24 @@ class App:
             "desconecte e conecte o Bluetooth de novo."
         )
 
+    def _avisar_fallback(self) -> None:
+        """Conta que o microfone escolhido nao estava disponivel (no maximo 1x a cada 5 min).
+
+        Antes o app simplesmente avisava que nao conseguiu abrir o microfone e ficava
+        parado; agora ele ja esta captando pelo reserva, e o aviso so explica qual.
+        """
+        agora = time.monotonic()
+        if agora - self._ultimo_aviso_fallback < 300:
+            return
+        self._ultimo_aviso_fallback = agora
+        em_uso = audio._nome_dispositivo(self.gravador.dispositivo_em_uso()) or "outro microfone"
+        log.info("microfone reserva em uso: %s", em_uso)
+        self.bandeja.estado("pronto", "microfone reserva")
+        self.bandeja.notificar(
+            f"O microfone escolhido não está disponível — estou usando \"{em_uso}\". "
+            "Pode ditar normalmente. Quando o headset voltar, ele é usado de novo."
+        )
+
     def cancelar_gravacao(self) -> None:
         with self._trava:
             if self._estado == IDLE:
@@ -140,6 +160,10 @@ class App:
             duracao = len(pcm) / audio.SR
             if self._cancelar.is_set():
                 return
+
+            # caiu no microfone reserva? avisa uma vez (o app ja esta captando)
+            if self.gravador.usou_fallback():
+                self._avisar_fallback()
 
             # microfone ausente/desconectado: avisa em vez de so dizer "audio curto"
             erro_microfone = self.gravador.erro()
@@ -175,6 +199,25 @@ class App:
                 return
             log.info("volume da fala: pico %.3f em %.1fs", pico, duracao)
 
+            # VAD: corta o silencio das pontas antes de enviar. Sem isso, ditado longo
+            # com cauda de silencio faz o Whisper inventar credito de legenda no fim
+            # (medido: 41,6s de fala + 25s de silencio -> "Legenda Adriana Zanotto").
+            if self.cfg.vad:
+                achado = vad.analisar(
+                    pcm, audio.SR,
+                    folga_ms=self.cfg.vad_folga_ms,
+                    piso_minimo=self.cfg.vad_piso_min,
+                )
+                if not achado.tem_fala:
+                    log.info("vad: sem fala (%s), nem envio", achado.resumo())
+                    self.bandeja.estado("pronto", "sem fala")
+                    return
+                if achado.cortado_s > 0.05:
+                    log.info("vad: %s — de %.1fs para %.1fs",
+                             achado.resumo(), duracao, len(achado.audio) / audio.SR)
+                pcm = achado.audio
+                duracao = len(pcm) / audio.SR
+
             self.bandeja.estado("processando", f"{duracao:.1f}s de áudio")
             try:
                 texto = transcribe.transcrever(pcm, self.cfg, self.chave, self._cancelar)
@@ -184,6 +227,12 @@ class App:
                 self.bandeja.estado("erro", explicacao)
                 self.bandeja.notificar(explicacao)
                 return
+
+            # Rede de seguranca do VAD: o que escapou de credito de legenda sai aqui.
+            if self.cfg.filtrar_artefatos:
+                texto, artefatos = transcribe.limpar_artefatos(texto, self.cfg.artefatos)
+                if artefatos:
+                    log.info("removi %d frase(s) de credito de legenda inventada", artefatos)
 
             texto, quantas_correcoes = transcribe.aplicar_correcoes(texto, self.cfg.correcoes)
             if quantas_correcoes:

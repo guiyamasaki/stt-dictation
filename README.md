@@ -105,9 +105,10 @@ A chave é amarrada ao seu usuário do Windows: nem outro usuário da mesma máq
 ```
 src/stt/
   app.py            orquestra tudo (bandeja + teclas + audio + transcricao + interface)
-  config.py         20 parametros, cada um com a propria documentacao
+  config.py         25 parametros, cada um com a propria documentacao
   secrets_store.py  chave cifrada no Cofre do Windows (DPAPI via ctypes)
-  audio.py          microfone, stream "quente", pre-roll, bipe proprio
+  audio.py          microfone, stream "quente", pre-roll, bipe proprio, cadeia de reserva
+  vad.py            detecta fala e corta o silencio das pontas (evita alucinacao)
   transcribe.py     Groq/Whisper com repeticao, backoff e cancelamento
   inject.py         colar / colar+Enter / so copiar
   hotkeys.py        gancho global de teclado (com pausa e troca de tecla)
@@ -135,6 +136,11 @@ docs/               documento do produto, plano e acompanhamento (00-STATUS.md)
 - **`warm_seconds = 0`**: microfone fecha na hora; headset Bluetooth volta ao áudio de música.
 - **Enter desligado** por padrão: o texto fica para você revisar antes de enviar.
 - **Guard de silêncio**: áudio sem fala não é enviado — evita o Whisper inventar frases.
+- **VAD antes de enviar**: o silêncio das pontas é cortado, com folga de 200 ms para não comer o
+  ataque da primeira palavra. É o que impede o Whisper de inventar crédito de legenda no fim de um
+  ditado longo (ver `docs/notas-versao-2.3.0.md`).
+- **Cadeia de microfones**: se o microfone escolhido não existir mais (headset desligado), o app cai
+  para o padrão do Windows e, em último caso, para o microfone interno — avisando qual está em uso.
 
 ## Limitações conhecidas
 
@@ -147,6 +153,11 @@ docs/               documento do produto, plano e acompanhamento (00-STATUS.md)
   normalmente: a saída de som (A2DP) e o microfone (Hands-Free) são caminhos separados. O sintoma é o
   app abrir o microfone e receber silêncio absoluto. **Solução: desligar e ligar o headset.** O app
   detecta esse caso e avisa (e a aba Áudio → "Testar o microfone" mostra o mesmo veredito).
+- **O Whisper ainda pode inventar frase em trecho sem fala** (ex: "Legenda Adriana Zanotto",
+  "Obrigado."). É característica do modelo, não do app: a discussão `openai/whisper#1606` mostra o
+  mesmo comportamento em áudio mudo, inclusive em legendas do Zoom. O app reduz isso por dois
+  caminhos (VAD + filtro de crédito de legenda) e as duas defesas podem ser desligadas nas
+  configurações (`vad`, `filtrar_artefatos`).
 
 ## Cuidados com segredos
 

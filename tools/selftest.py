@@ -27,6 +27,7 @@ from stt import (  # noqa: E402
     secrets_store,
     single_instance,
     transcribe,
+    vad,
 )
 
 FALHAS: list[str] = []
@@ -141,6 +142,93 @@ def teste_cache_microfone() -> None:
             audio.sd.default.device = antes
         except Exception:
             audio.sd.default.device = [-1, -1]
+
+
+def teste_vad() -> None:
+    """O VAD corta o silencio das pontas e recusa audio sem fala.
+
+    Esse e' o caso da "Legenda Adriana Zanotto": ditado longo com cauda de silencio.
+    Reproduzido com a API real em 22/10/2026 — ver docs/notas-versao-2.3.0.md.
+    """
+    import numpy as np
+
+    print("\n== vad (o Whisper inventando legenda no silencio)")
+    sr = 16000
+    fala = (np.sin(2 * np.pi * 220 * np.arange(sr * 2) / sr) * 0.2).astype(np.float32)
+    silencio = np.zeros(sr * 5, dtype=np.float32)
+
+    so_silencio = vad.analisar(silencio, sr)
+    checar("silencio puro: sem fala", not so_silencio.tem_fala, so_silencio.resumo())
+
+    com_cauda = vad.analisar(np.concatenate([fala, silencio]), sr)
+    checar("fala + 5s de silencio: tem fala", com_cauda.tem_fala, com_cauda.resumo())
+    checar("cauda de silencio foi cortada", com_cauda.cortado_s > 4.0,
+           f"cortou {com_cauda.cortado_s:.1f}s")
+    checar("sobrou so a fala (com folga)", len(com_cauda.audio) <= len(fala) + sr,
+           f"{len(com_cauda.audio)/sr:.1f}s de {len(fala)/sr + 5:.1f}s")
+
+    clique = vad.analisar(np.concatenate([silencio, fala[: sr // 20], silencio]), sr)
+    checar("clique de 50ms nao conta como fala", not clique.tem_fala, clique.resumo())
+
+    # chiado de headset Bluetooth: RMS baixo nao pode virar fala, e a cauda sai igual
+    rng = np.random.default_rng(3)
+    chiado = (rng.normal(0, 1, sr * 5) * 0.0004).astype(np.float32)
+    ruidoso = vad.analisar(np.concatenate([fala, chiado]), sr)
+    checar("chiado de fundo nao vira fala", ruidoso.tem_fala and ruidoso.cortado_s > 4.0,
+           ruidoso.resumo())
+
+    # silencio no meio tambem e' cortado? (nao: o VAD so corta as pontas, de proposito)
+    meio = vad.analisar(np.concatenate([silencio, fala, silencio]), sr)
+    checar("corta as duas pontas", meio.cortado_s > 8.0, meio.resumo())
+
+
+def teste_artefatos() -> None:
+    """Creditos de legenda inventados no silencio saem do texto, sem estragar o seu."""
+    print("\n== creditos de legenda inventados no silencio")
+    for invencao in ("Legenda Adriana Zanotto", "Legenda por Sônia Ruberti",
+                     "Subtitles by Amara.org", "Obrigado por assistir",
+                     "Se inscreva no canal", "www.fema.gov"):
+        saida, quantas = transcribe.limpar_artefatos(invencao)
+        checar(f"descarta {invencao!r}", saida == "" and quantas == 1, f"-> {saida!r}")
+
+    texto = "Vou revisar o dashboard de horas do mês. Legenda Adriana Zanotto"
+    saida, quantas = transcribe.limpar_artefatos(texto)
+    checar("tira a legenda e mantem o seu texto",
+           saida == "Vou revisar o dashboard de horas do mês." and quantas == 1,
+           f"-> {saida!r}")
+
+    legitimo = "A legenda do gráfico está errada, preciso ajustar o rótulo."
+    saida, quantas = transcribe.limpar_artefatos(legitimo)
+    checar("nao mexe em frase legitima com a palavra legenda",
+           saida == legitimo and quantas == 0, f"-> {saida!r}")
+
+    saida, quantas = transcribe.limpar_artefatos("Frase normal.", extras="^frase normal$")
+    checar("padrao extra da config funciona", saida == "" and quantas == 1, f"-> {saida!r}")
+
+    saida, _ = transcribe.limpar_artefatos("", extras="")
+    checar("texto vazio continua vazio", saida == "")
+
+
+def teste_fallback_microfone() -> None:
+    """Headset desligado: a cadeia tem que cair para o microfone do notebook."""
+    print("\n== cadeia de microfones (headset desligado)")
+    checar("mapeador de som fica fora", audio._ignorado("Mapeador de som da Microsoft - Input"))
+    checar("mixagem estereo fica fora",
+           audio._ignorado("Mixagem estéreo (Realtek HD Audio Stereo input)"))
+    checar("headset Bluetooth NAO e' ignorado", not audio._ignorado("Headset (QCY H3)"))
+    checar("microfone interno tem prioridade",
+           audio._nota_interno("Microfone (Realtek HD Audio Mic input)") == 0)
+    checar("indice inexistente nao passa por valido", not audio._existe_entrada(9999))
+    checar("indice nenhum nao passa por valido", not audio._existe_entrada(None))
+
+    cadeia = audio.cadeia_de_dispositivos("mic-que-nao-existe")
+    checar("cadeia tem candidatos", len(cadeia) > 0, f"{cadeia}")
+    checar("cadeia nao repete aparelho", len(cadeia) == len(set(cadeia)))
+    checar("todo candidato e' entrada valida agora",
+           all(audio._existe_entrada(i) for i in cadeia))
+    nomes = [audio._nome_dispositivo(i).lower() for i in cadeia]
+    checar("cadeia sem mapeador/loopback",
+           not any(audio._ignorado(n) for n in nomes), f"{nomes[:3]}")
 
 
 def teste_cofre() -> None:
@@ -268,6 +356,9 @@ def main() -> int:
     teste_correcoes()
     teste_microfone_mudo()
     teste_cache_microfone()
+    teste_vad()
+    teste_artefatos()
+    teste_fallback_microfone()
     teste_cofre()
     teste_chave_instalada()
     teste_audio()
