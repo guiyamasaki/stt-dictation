@@ -238,42 +238,42 @@ def microfone_esta_mudo(pico: float) -> bool:
 def microfone_padrao() -> int | None:
     """Indice do microfone padrao do sistema, consultado AO VIVO.
 
-    O sounddevice guarda o padrao numa cache montada no momento do import. Quando o app
-    sobe antes do audio do Windows terminar de subir (caso classico: boot com headset
-    Bluetooth), essa cache fica com -1 — e -1 quer dizer "nenhum dispositivo" para o
-    PortAudio. A partir dali falha TUDO que usa o padrao: abrir o stream, o teste de
-    microfone e ate a consulta da lista. Aqui a gente le o valor vivo e conserta a cache.
+    O sounddevice guarda o padrao numa cache montada no momento do import. Essa cache
+    continua com o numero antigo quando o Windows troca de aparelho (headset Bluetooth
+    desligado) — e como a lista RENUMERA quando um aparelho sai, o numero antigo pode
+    passar a apontar para OUTRO microfone. Validar so o indice nao pega isso (foi o que
+    aconteceu no teste de 22/10: o indice 1 do headset virou o microfone do notebook).
+    Por isso a consulta ao vivo vem primeiro, e a cache so serve de reserva.
     """
+    try:
+        atual = int(sd.default._default_device[0])
+    except Exception as e:
+        log.warning("nao consegui consultar o microfone padrao no PortAudio: %s", e)
+        atual = -1
+
+    if atual >= 0 and _existe_entrada(atual):
+        try:
+            cache = sd.default.device
+            if not (isinstance(cache, (list, tuple)) and int(cache[0]) == atual):
+                # alinha a cache (outros caminhos do app leem sd.default)
+                sd.default.device = [atual, int(sd.default._default_device[1])]
+                log.info("cache do microfone padrao estava em %r; alinhada para %s",
+                         cache, atual)
+        except Exception as e:
+            log.debug("nao consegui alinhar a cache do microfone padrao: %s", e)
+        return atual
+
+    # sem resposta ao vivo: aceita a cache, mas so se ela apontar para entrada valida
     try:
         padrao = sd.default.device[0]
     except Exception as e:
         log.warning("nao consegui ler o microfone padrao: %s", e)
         return None
-    if isinstance(padrao, int) and padrao >= 0 and _existe_entrada(padrao):
+    if _existe_entrada(padrao):
+        log.info("padrao ao vivo indisponivel (%s); usando a cache (%s)", atual, padrao)
         return int(padrao)
-    if isinstance(padrao, int) and padrao >= 0:
-        # o aparelho padrao saiu da lista (headset Bluetooth desligado, por exemplo)
-        log.info("microfone padrao %s nao existe mais na lista; consultando o PortAudio", padrao)
-
-    # cache invalida (-1 ou None): pergunta direto ao PortAudio, que responde na hora
-    try:
-        atual = int(sd.default._default_device[0])
-    except Exception as e:
-        log.warning("nao consegui consultar o microfone padrao no PortAudio: %s", e)
-        return None
-    if atual < 0:
-        return None
-    if not _existe_entrada(atual):
-        log.warning("padrao do PortAudio (%s) tambem nao e' um microfone valido", atual)
-        return None
-    try:
-        # conserta entrada e saida de uma vez (as duas podem ter congelado em -1)
-        sd.default.device = [atual, int(sd.default._default_device[1])]
-        log.info("cache do microfone padrao estava invalida (%r); corrigida para %s",
-                 padrao, atual)
-    except Exception as e:
-        log.warning("nao consegui corrigir a cache do microfone padrao: %s", e)
-    return atual
+    log.warning("nenhum microfone padrao valido (ao vivo=%s, cache=%r)", atual, padrao)
+    return None
 
 
 def recarregar_dispositivos() -> None:
@@ -389,7 +389,8 @@ class Gravador:
                         preferido, _nome_dispositivo(dispositivo), dispositivo,
                     )
                 else:
-                    log.info("microfone aberto (dispositivo=%s)", dispositivo)
+                    log.info("microfone aberto: '%s' (dispositivo=%s)",
+                             _nome_dispositivo(dispositivo), dispositivo)
                 return True
             except Exception as e:
                 self._erro = str(e)

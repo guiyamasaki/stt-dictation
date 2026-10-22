@@ -99,6 +99,17 @@ quando o QCY desliga o índice 1 realmente desaparece.
   em vez de dizer que não conseguiu abrir. Quando o headset volta, ele é usado de novo.
 - O caminho normal não mudou: com tudo funcionando, o primeiro candidato é o mesmo de antes.
 
+### Um detalhe que só apareceu no teste real
+
+No primeiro teste com o headset desligado, o app captou pelo microfone do notebook — mas **por
+sorte**, não pela cadeia nova: o Windows renumera a lista quando um aparelho sai, então o índice 1
+(que era o headset) passou a apontar para o microfone interno, e a cache do padrão continuou dizendo
+"1". Abrir o índice 1 deu certo e captou o aparelho certo por coincidência.
+
+Corrigido: `microfone_padrao()` agora pergunta ao PortAudio **ao vivo** primeiro e só usa a cache como
+reserva (antes era o contrário). E o log passou a registrar o **nome** do microfone aberto, não só o
+número — `microfone aberto: 'Grupo de microfones (Tecnologia Intel Smart Sound)' (dispositivo=1)`.
+
 ---
 
 ## Verificação
