@@ -81,6 +81,7 @@ Cada leva: `ruff` + `selftest` verdes, nota de versão, release com SHA, e insta
 
 - **2.5.0** (04/12/2026): itens 1.1, 1.2, 1.4, 1.5 e 2.2 do backlog, mais a **contagem compartilhada
   entre PCs** (aba *Estatísticas*), que resolve a estatística furada de quem dita em duas máquinas.
-- GitHub, no mesmo dia: **ruleset em `main`** (PR + aprovação, sem force-push) e em `refs/tags/v*`
-  (tag imutável), **relato privado de vulnerabilidade** ligado e `SECURITY.md` publicado; o release
-  passou a trazer **SHA256SUMS** como asset.
+- GitHub, no mesmo dia: dois **rulesets ativos** — `main-sem-reescrita` (bloqueia deletion e
+  force-push, mas **deixa o push normal passar**: mantenedor solo não precisa abrir PR para si mesmo) e
+  `tags-de-release-imutaveis` (tag `v*` não pode ser movida nem apagada). Também: **relato privado de
+  vulnerabilidade** ligado, `SECURITY.md` publicado e **SHA256SUMS** como asset em todo release.

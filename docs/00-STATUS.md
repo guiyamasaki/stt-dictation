@@ -598,6 +598,17 @@ Auditoria feita com o alvo "vai virar público", não "está funcionando".
   transferência, gancho de teclado, limite do DPAPI, falta de assinatura digital, relato privado);
   caminho do `venv` sem `C:\Users\<usuario>`; contagem de testes corrigida (41 → 108).
 
+**Travas no GitHub (04/12/2026)**
+
+- `main-sem-reescrita`: bloqueia **deletion** e **force-push** (o push normal continua liberado — o
+  projeto tem um mantenedor só e exigir PR de si mesmo seria atrito sem ganho).
+- `tags-de-release-imutaveis`: tag `v*` não pode ser **movida nem apagada** — é o que impede um token
+  comprometido de reapontar um release já publicado.
+- **Relato privado de vulnerabilidade** ligado (o README já mandava usar esse canal) e `SECURITY.md`
+  no repositório.
+- Conferido pela API: `rulesets` devolve os dois com `enforcement: active`; `private-vulnerability-reporting`
+  devolve `{"enabled": true}`.
+
 **Fiscal de vazamento (`tools/checar_vazamentos.py`)**
 
 O repositório é público: "não entra nada que possa vazar" virou regra executável, não promessa. O fiscal
