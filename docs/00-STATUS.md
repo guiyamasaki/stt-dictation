@@ -8,7 +8,7 @@
 | 1 | **Documento** | ✅ **concluído** | Está escrito o que o app é, o que faz, o que não faz, e as decisões com o porquê. Nome mantido: **STT Dictation** |
 | 2 | **Plano** | ✅ **concluído e executado** | Estava escrito como se executa: arquitetura, etapas, riscos, testes e critérios de aceite. Executado até o fim |
 | 3 | **Código** | ✅ **concluída** — E1 revertida · E2, E3, E4, E5, E7 e E8 concluídas | Implementado e testado no ambiente de desenvolvimento |
-| 4 | **Produção** | ✅ **concluída** — versão 2.2.0 publicada | `.exe`, instalador, pacote portátil, Releases e aviso sobre a v1. Falta só a E6: o teste no notebook |
+| 4 | **Produção** | ✅ **concluída** — versão **2.3.1** no repositório, aguardando build no PC | `.exe`, instalador, pacote portátil, Releases e aviso sobre a v1. Falta só a E6: o teste no notebook |
 
 ## Nota honesta sobre a ordem
 
@@ -289,7 +289,7 @@ Depois da E3: **E4** (empacotamento automático) e **E5/E6** (instalador e teste
    **só então** revogar a antiga e apagar a pasta velha.
 6. ~~**Git privado**~~ **FEITO na E7** — repositório privado no ar com 37 arquivos.
 
-## Cota da Groq — o limite novo de 14/12/2026 (branch `fix/cota-diaria-groq`)
+## Cota da Groq — o limite novo de 14/12/2026 (2.3.1)
 
 **O que a Groq anunciou** (email de 01/12/2026, "GroqCloud rate limit update effective December 14",
 vale a partir de **14/12/2026**), para o plano gratuito:
@@ -326,7 +326,7 @@ resolve: a cota só volta à meia-noite UTC. O usuário ficava sem ditado e sem 
 **Verificado** com 10 checagens novas no `tools/selftest.py` (`teste_cota_groq`), incluindo o caminho
 real de `transcrever()` com cliente falso: **1 tentativa, não 4**. Ruff limpo nos dois arquivos.
 
-## Contador de uso e aba Estatísticas (mesma branch `fix/cota-diaria-groq`)
+## Contador de uso e aba Estatísticas (2.3.1)
 
 **Por quê**: com o teto novo (100 pedidos/dia), "estou perto da cota?" deixou de ser curiosidade e
 virou operação. E não dava para responder: o app não guardava nada do uso — e nem podia guardar o que
@@ -361,5 +361,26 @@ documentados).
 
 **Falta**: conferir a aba no Windows (Tk não roda aqui no container) e publicar a versão 2.3.1.
 
-**O que ainda não existe** (decisão pendente): fallback para quando a cota acaba — modelo local
-(faster-whisper) ou outro provedor. Opções e custos medidos no comentário do Discord de 04/12.
+**Falta**: conferir a aba no Windows (Tk não roda aqui no container) e publicar a versão 2.3.1.
+
+## Próximos passos — o que falta decidir sobre o fallback
+
+Levantamento feito em 04/12/2026, com os preços e limites conferidos nas fontes de cada provedor:
+
+| Caminho | Cota / custo | Observação |
+|---|---|---|
+| **Groq Developer** (cartão, sem gasto mínimo) | US$ 0,04/h de áudio no turbo → ~US$ 0,40/mês no uso medido | teto diário deixa de existir na prática; **zero mudança no app** |
+| **Cloudflare Workers AI** | 10.000 neurons/dia = **~4 h de áudio/dia grátis**; US$ 0,0005/min depois | mesmo `whisper-large-v3-turbo` que já usamos; precisa de conta + account id + token |
+| **Gemini `gemini-3.5-transcribe`** | grátis: 3 RPM / **~25 por dia** (treina nos dados) · pago: US$ 0,003/min ≈ US$ 0,18/h | pago cabe no **crédito de US$ 10/mês do AI Pro** (exige billing com US$ 5 de pré-pago) e não treina nos dados; tem vocabulário customizado e "smart dictation" |
+| **Local (faster-whisper)** | sem cota, offline | +250 MB a 1,5 GB no instalador e 1-3 s de latência no CPU |
+| ~~OpenCode Go~~ | — | **descartado**: o gateway só faz chat/responses (`/v1/audio/transcriptions` → 404; 37 modelos, nenhum de áudio) |
+| ~~Segunda conta Groq~~ | — | limite é **por organização**; multiplicar contas fura ToS |
+
+**Plano combinado**: buildar a 2.3.1 e usar com o contador por ~3 dias. Aí olhar os números:
+
+- pico diário **abaixo de ~70 pedidos** → o Groq sozinho basta; só manter o aviso de cota.
+- pico **entre 70 e 90** → Cloudflare como 2º provedor (grátis, mesmo modelo) no gatilho de cota esgotada.
+- pico **acima de 90** com frequência → Groq Developer (US$ 0,40/mês) e o fallback vira só rede de segurança.
+
+A cadeia de provedores (com a chave no Cofre e escolha automática quando a cota estoura) **não foi
+implementada** — fica para depois dessa medição.
