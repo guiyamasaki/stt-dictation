@@ -70,11 +70,11 @@ Detalhes e o cuidado com palavras que também existem em português normal: veja
 ## Desenvolvimento
 
 ```powershell
-# ambiente (usa o Python do Anaconda como base; sem admin)
-C:\Users\gui_y\anaconda3\python.exe -m venv .venv
+# ambiente (sem admin)
+python -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 
-# testes automaticos (41 checagens, sem microfone)
+# testes automaticos (108 checagens, sem microfone)
 .venv\Scripts\python.exe tools\selftest.py
 # com teste de transcricao real:
 .venv\Scripts\python.exe tools\selftest.py --wav amostra.wav
@@ -164,7 +164,31 @@ docs/               documento do produto, plano e acompanhamento (00-STATUS.md)
   caminhos (VAD + filtro de crédito de legenda) e as duas defesas podem ser desligadas nas
   configurações (`vad`, `filtrar_artefatos`).
 
-## Cuidados com segredos
+## Segurança e privacidade
 
-Nada de chave entra no repositório: o `.gitignore` bloqueia `key.bin`, `groq_key.txt` e afins, e a
-chave do usuário vive cifrada no Cofre do Windows, fora da pasta do projeto.
+**O que sai da máquina**: só o áudio do ditado, para `api.groq.com`, por HTTPS, com a sua chave. Não
+existe telemetria, contador de usuários, nem checagem automática de versão nova — o app não fala com
+mais nada na internet.
+
+**O que fica no disco**: só configuração, a chave cifrada, o log, o contador de uso (números) e, se você
+ligar, o histórico em texto puro. O áudio nunca é gravado em arquivo: ele é montado em memória, enviado
+e descartado.
+
+**A área de transferência**: o texto ditado passa por ela para ser colado no cursor, e o conteúdo que
+estava lá antes é devolvido logo depois da colagem.
+
+**O gancho de teclado**: a tecla de falar é capturada por um gancho global (`keyboard`). Ele não precisa
+de administrador e não registra teclas — só a tecla configurada —, mas alguns antivírus olham ganchos
+globais com desconfiança, e o `.exe` não tem assinatura digital (daí o aviso do SmartScreen).
+
+**Sobre a chave**: ela é cifrada pelo DPAPI da sua conta. Isso protege contra outro usuário do PC e
+contra o disco ser lido em outro computador; não protege contra um programa malicioso rodando **como
+você**. A alternativa seria pedir uma senha a cada ditado, e o app é feito para ser rápido demais para
+isso.
+
+**No repositório** não entra segredo nenhum: o `.gitignore` bloqueia `key.bin`, `groq_key.txt`, `.env`
+e as pastas de dados do modo portátil, e a chave que você usa vive cifrada no Cofre do Windows, fora da
+pasta do projeto.
+
+Se você achar um problema de segurança, abra um relato **privado** (Security → Report a vulnerability)
+em vez de uma issue pública.

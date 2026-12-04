@@ -5,18 +5,44 @@ __pycache__/
 venv/
 *.egg-info/
 .pytest_cache/
+.ruff_cache/
+
+# Editores e sistema
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+*.lnk
 
 # Build
 build/_pyinstaller/
+build/_portatil/
+build/*.bak
 dist/
 *.spec.bak
+*.exe
+*.zip
+*.7z
 
-# Segredos e dados locais (NUNCA versionar)
+# Segredos (NUNCA versionar)
 key.bin
 *.key
+*.pem
+*.pfx
+*.p12
 groq_key.txt
 key.txt
 .env
+.env.*
+!env.example
+
+# Dados do app — no modo portatil eles ficam em `dados/`, ao lado do executavel
+dados/
+metricas.jsonl
+historico.txt
+config.json
+config-explicado.md
+diagnostico.txt
 
 # Saidas de teste
 *.wav

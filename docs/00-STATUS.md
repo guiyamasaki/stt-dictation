@@ -32,9 +32,13 @@ antes delas, o VAD contra crédito de legenda e a cadeia de microfones (2.3.0).
 - **decisão do fallback** depois de ~3 dias de contador (regra na seção *Próximos passos*) — o contador
   está coletando desde 04/12;
 - **E6**: o teste no notebook;
+- **abrir o repositório (público)** — a auditoria está feita (seção *Revisão de segurança*); faltam três
+  decisões suas: e-mail pessoal no histórico, licença e o grau de limpeza dos docs;
 - **botão de verificar a versão** — pedido em 04/12 e ainda **não implementado**: o repo é privado, e o
   app instalado não consegue ler release de repo privado sem token. As opções estão na seção
-  *Botão de verificar a versão — a decisão que falta*.
+  *Botão de verificar a versão — a decisão que falta*;
+- **front-end bonito com IA** — pesquisa do que está sendo recomendado e aplicação no app, **depois** do
+  ponto do repositório público (seção *Pendente — front-end bonito com IA*).
 
 **Feito em 04/12/2026**: a **aba Estatísticas foi conferida no Windows** (3 defeitos de texto corrigidos —
 seção própria abaixo) e o **release v2.3.1 foi publicado** no GitHub com tag, `Setup` e SHA.
@@ -475,6 +479,65 @@ artefatos do build:
 O `.exe` não é gerado fora do Windows (PyInstaller não cross-compila): a build sai sempre desta
 máquina. Depois da build o instalador local foi rodado **de novo**, então o que roda no PC é byte a
 byte o que está no release.
+
+## Revisão de segurança antes de abrir o repositório (04/12/2026)
+
+Auditoria feita com o alvo "vai virar público", não "está funcionando".
+
+**O que foi conferido e está limpo**
+
+- **Segredos**: nenhum no worktree e nenhum nos 28 commits (`gsk_…`, `ghp_…`, `sk-…`,
+  `BEGIN … PRIVATE KEY`, `AKIA…` → zero ocorrências). E os arquivos que guardariam segredo
+  (`key.bin`, `groq_key.txt`, `config.json`, logs, `historico.txt`) **nunca** entraram no histórico:
+  a lista de todo caminho já adicionado no git tem 63 nomes, todos de código/doc/asset.
+- **Legado**: `legado/v1/` guarda a v1 com a chave trocada por `gsk_SUA_CHAVE_AQUI`.
+- **Código**: sem `eval`, `exec`, `pickle`, `shell=True`, `verify=False`; o único `subprocess` abre o
+  Bloco de Notas com caminho montado dentro do app. `config.json` é gravado de forma atômica
+  (`mkstemp` no mesmo diretório). O ruff já roda com as regras `S` (bandit) ligadas — e passa.
+- **Rede**: só `api.groq.com` por HTTPS, pelo SDK oficial. Sem telemetria, sem checagem automática de
+  versão.
+- **Logs**: não guardam o texto ditado (só `transcrito: N caracteres`). O relatório de diagnóstico
+  mascara a chave (`gsk_abcd…wxyz`).
+- **Tamanho**: `.git` de 646 KB, 63 arquivos rastreados, só texto e 5 imagens pequenas.
+
+**Achados que precisam da sua decisão antes de publicar**
+
+| # | achado | risco | opções |
+|---|---|---|---|
+| 1 | e-mail pessoal (o `@outlook.com` do autor) nos commits iniciais | fica público no GitHub para sempre | (a) reescrever o histórico normalizando para o `noreply` — muda todos os SHAs e a tag `v2.3.1` precisa ser refeita; (b) aceitar |
+| 2 | `C:\Users\gui_y\…` e o nome da máquina (`PCGAMER`) nos docs | revela usuário e máquina | README já foi corrigido; nos docs internos só mexendo se você quiser |
+| 3 | não existe `LICENSE` | sem licença, o padrão é "todos os direitos reservados" — ninguém pode usar legalmente | MIT (recomendado) ou outra |
+| 4 | nome "Guilherme Yamasaki" no instalador e nos docs | identidade pública — é o autor, provavelmente desejado | manter |
+
+**Feito agora (preparação para o repo público)**
+
+- **`.gitignore` reescrito**: entrou `.ruff_cache/`, `.vscode/`, `.idea/`, `Thumbs.db`, `desktop.ini`,
+  `*.lnk`, `build/_portatil/`, `*.exe` / `*.zip` / `*.7z`, `*.pem` / `*.pfx` / `*.p12`, `.env.*`,
+  `dados/`, `metricas.jsonl`, `historico.txt`, `config.json`, `config-explicado.md`, `diagnostico.txt`.
+  Conferido com `git check-ignore` nos 11 padrões novos — e `git ls-files -i -c --exclude-standard`
+  vazio, ou seja, **nada que já estava versionado caiu no ignore**.
+- **`.ruff_cache` só era ignorado pelo gitignore global desta máquina** — num clone limpo ele
+  apareceria como não rastreado. Agora está no `.gitignore` do repositório.
+- **README**: seção *Segurança e privacidade* (para onde vai o áudio, o que fica no disco, área de
+  transferência, gancho de teclado, limite do DPAPI, falta de assinatura digital, relato privado);
+  caminho do `venv` sem `C:\Users\gui_y`; contagem de testes corrigida (41 → 108).
+
+## Pendente — front-end bonito com IA (pedido em 04/12/2026)
+
+**Pedido**: levantar o que está sendo recomendado para usar IA na construção/refino de front-end e
+aplicar no app — **depois** de fechar o ponto do repositório público.
+
+**Roteiro para não começar do zero**
+
+- o app é Tk + sv-ttk; decidir se a pesquisa é sobre **melhorar o Tk** (tema, espaçamento, ícones,
+  estados) ou sobre **trocar de stack** — e nesse caso pesar Electron/WebView contra consumo de RAM no
+  notebook de 16 GB;
+- ferramentas a comparar: geração de tela (v0, Lovable, Bolt), design tokens, e fluxo de "gerar 2-3
+  variantes e comparar" antes de escolher;
+- validação visual automatizada: screenshot + regras objetivas (contraste, truncamento, alinhamento,
+  alvo de clique) antes de aceitar qualquer resultado — foi assim que os três textos errados da aba
+  Estatísticas apareceram;
+- critério de aceite: proposta com 2-3 caminhos, custo e risco, aprovada antes de mexer em qualquer tela.
 
 ## Botão de verificar a versão — a decisão que falta
 
