@@ -35,9 +35,9 @@ antes delas, o VAD contra crédito de legenda e a cadeia de microfones (2.3.0).
 - ~~abrir o repositório (público)~~ — **feito em 04/12/2026**: histórico reescrito, `LICENSE` MIT,
   auditoria fechada e repositório público (seção *Revisão de segurança*);
 - ~~botão de verificar a versão~~ — **feito na 2.4.0** (aba *Sistema*, `atualizacao.py`);
-- **front-end bonito com IA** — pesquisa **feita**: `docs/03-front-end-com-ia.md` (três caminhos, custo
-  e risco; recomendação: refinar o Tk com tokens em vez de trocar de stack). Aguardando o ok para fazer
-  a primeira tela (`Sistema`) como piloto.
+- ~~front-end bonito com IA~~ — **decidido em 04/12/2026: não mexer.** A pesquisa está em
+  `docs/03-front-end-com-ia.md` (três caminhos com custo e risco) e fica como referência; o app continua
+  com Tk + sv-ttk, que é o suficiente para uma janela de configuração.
 
 **Feito em 04/12/2026**: a **aba Estatísticas foi conferida no Windows** (3 defeitos de texto corrigidos —
 seção própria abaixo) e o **release v2.3.1 foi publicado** no GitHub com tag, `Setup` e SHA.

@@ -1,5 +1,9 @@
 # Front-end bonito com IA — o que está sendo recomendado (04/12/2026)
 
+> **Decisão (04/12/2026): não aplicar agora.** O app ficou como está (Tk + sv-ttk). O levantamento
+> abaixo fica guardado como referência: se a janela virar parte central do uso, ou se um dia a UI
+> incomodar de verdade, é por aqui que se começa — sem refazer a pesquisa.
+
 **Pedido**: levantar o que está sendo recomendado para usar IA na construção/refino de front-end e
 aplicar no STT Dictation — depois de fechar o ponto do repositório público (fechado).
 
