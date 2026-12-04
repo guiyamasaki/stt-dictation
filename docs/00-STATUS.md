@@ -8,7 +8,48 @@
 | 1 | **Documento** | ✅ **concluído** | Está escrito o que o app é, o que faz, o que não faz, e as decisões com o porquê. Nome mantido: **STT Dictation** |
 | 2 | **Plano** | ✅ **concluído e executado** | Estava escrito como se executa: arquitetura, etapas, riscos, testes e critérios de aceite. Executado até o fim |
 | 3 | **Código** | ✅ **concluída** — E1 revertida · E2, E3, E4, E5, E7 e E8 concluídas | Implementado e testado no ambiente de desenvolvimento |
-| 4 | **Produção** | ✅ **concluída** — versão **2.3.1** no repositório, aguardando build no PC | `.exe`, instalador, pacote portátil, Releases e aviso sobre a v1. Falta só a E6: o teste no notebook |
+| 4 | **Produção** | ✅ **concluída** — versão **2.3.1** buildada e instalada no PC (04/12/2026) | `.exe`, instalador, pacote portátil, Releases e aviso sobre a v1. Falta só a E6: o teste no notebook |
+
+## Por onde começar (quem pega o trabalho agora)
+
+**Estado**: `main` = **2.3.1**, buildada e instalada no PCGAMER em 04/12/2026, e `origin/main` igual ao
+local — não há nada pendente de commit.
+
+**As três últimas mudanças** (cada uma com seção própria mais abaixo): a cota nova da Groq
+(`transcribe.CotaEsgotada`), o contador de uso (`metricas.py` + aba Estatísticas) — as duas na 2.3.1 — e,
+antes delas, o VAD contra crédito de legenda e a cadeia de microfones (2.3.0).
+
+**Ordem de leitura para continuar:**
+
+1. este arquivo, até a seção **Próximos passos** (no fim) — é lá que está a decisão em aberto;
+2. `docs/notas-versao-2.3.1.md` — o que entrou e por quê;
+3. `src/stt/transcribe.py`: `CotaEsgotada`, `_cota_esgotada()`, e o parâmetro `ao_enviar` do `transcrever()`;
+4. `src/stt/metricas.py`: `registrar()`, `resumo()`, `texto()`;
+5. `docs/02-plano.md` — arquitetura original, se precisar do desenho geral.
+
+**Pendente, em ordem de prioridade:**
+
+- **decisão do fallback** depois de ~3 dias de contador (regra na seção *Próximos passos*);
+- conferir a **aba Estatísticas no Windows** — ela foi escrita num ambiente sem Tk, então o desenho nunca
+  foi visto, só a lógica testada;
+- **E6**: o teste no notebook;
+- **release v2.3.1 no GitHub** (tag + `.exe` + SHA do build).
+
+**Como verificar** (no PC, PowerShell):
+
+```
+.venv\Scripts\python.exe tools\selftest.py        # tem que terminar em TUDO OK
+.venv\Scripts\python.exe tools\metricas.py --dias 7
+.venv\Scripts\python.exe -m ruff check src tools
+```
+
+O autoteste inteiro **não roda fora do Windows** (usa DPAPI, `winreg` e PortAudio). Trecho isolado roda:
+`teste_cota_groq` e `teste_metricas` são puros e passam injetando dublês em `sys.modules`
+(`sounddevice`, `keyboard`, `pyperclip`, `pystray`, `winreg`).
+
+**Regras do projeto que não mudam**: toda mudança visível ganha uma seção nova aqui **e** um
+`docs/notas-versao-<versão>.md`; `src/stt/__init__.py::__version__` é a fonte única da versão (o
+`build/build.ps1` lê dela); `main` é o que é publicado.
 
 ## Nota honesta sobre a ordem
 
@@ -22,7 +63,7 @@ chegar, o código é ajustado ao plano, e só então vem a produção.
 
 ## O que já existe hoje (no PCGAMER)
 
-**Desde 17/10 (fim do dia):** a versão **instalada 2.0.0** é a que roda — em
+**Desde 04/12/2026:** a versão **instalada 2.3.1** é a que roda — em
 `%LOCALAPPDATA%\Programs\STTDictation`, com atalhos na Área de Trabalho e no menu Iniciar, e
 autostart ligado apontando para o executável instalado. O projeto em `C:\Users\gui_y\stt-dictation`
 continua sendo o ambiente de **desenvolvimento** (é de lá que saem as próximas versões).
