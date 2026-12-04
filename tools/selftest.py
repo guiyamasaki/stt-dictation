@@ -18,7 +18,9 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / "src"))
+sys.path.insert(0, str(RAIZ / "tools"))
 
+from checar_vazamentos import encontrar as encontrar_vazamentos  # noqa: E402
 from stt import (  # noqa: E402
     atualizacao,
     audio,
@@ -577,6 +579,14 @@ def teste_atualizacao() -> None:
            atualizacao.buscar_ultima(abrir=abrir_com(b"nao e json")) is None)
 
 
+def teste_vazamentos() -> None:
+    print("\n== dado pessoal no que vai para o git")
+    achados = encontrar_vazamentos()
+    exemplo = "; ".join(f"{a}:{b} [{c}] {d}" for a, b, c, d in achados[:3])
+    checar("nenhum dado pessoal nos arquivos versionados", not achados,
+           f"{len(achados)} achado(s) {exemplo}".strip())
+
+
 def teste_historico() -> None:
     print("\n== historico ==")
     with tempfile.TemporaryDirectory() as td:
@@ -623,6 +633,7 @@ def main() -> int:
     teste_cota_groq()
     teste_metricas()
     teste_atualizacao()
+    teste_vazamentos()
     teste_fallback_microfone()
     teste_cofre()
     teste_chave_instalada()

@@ -35,8 +35,9 @@ antes delas, o VAD contra crédito de legenda e a cadeia de microfones (2.3.0).
 - ~~abrir o repositório (público)~~ — **feito em 04/12/2026**: histórico reescrito, `LICENSE` MIT,
   auditoria fechada e repositório público (seção *Revisão de segurança*);
 - ~~botão de verificar a versão~~ — **feito na 2.4.0** (aba *Sistema*, `atualizacao.py`);
-- **front-end bonito com IA** — pesquisa do que está sendo recomendado e aplicação no app, **depois** do
-  ponto do repositório público (seção *Pendente — front-end bonito com IA*).
+- **front-end bonito com IA** — pesquisa **feita**: `docs/03-front-end-com-ia.md` (três caminhos, custo
+  e risco; recomendação: refinar o Tk com tokens em vez de trocar de stack). Aguardando o ok para fazer
+  a primeira tela (`Sistema`) como piloto.
 
 **Feito em 04/12/2026**: a **aba Estatísticas foi conferida no Windows** (3 defeitos de texto corrigidos —
 seção própria abaixo) e o **release v2.3.1 foi publicado** no GitHub com tag, `Setup` e SHA.
@@ -44,8 +45,9 @@ seção própria abaixo) e o **release v2.3.1 foi publicado** no GitHub com tag,
 **Como verificar** (no PC, PowerShell):
 
 ```
-.venv\Scripts\python.exe tools\selftest.py        # tem que terminar em TUDO OK
+.venv\Scripts\python.exe tools\selftest.py            # tem que terminar em TUDO OK
 .venv\Scripts\python.exe tools\metricas.py --dias 7
+.venv\Scripts\python.exe tools\checar_vazamentos.py   # tem que dizer "limpo"
 .venv\Scripts\python.exe -m ruff check src tools
 ```
 
@@ -560,6 +562,22 @@ Auditoria feita com o alvo "vai virar público", não "está funcionando".
 - **README**: seção *Segurança e privacidade* (para onde vai o áudio, o que fica no disco, área de
   transferência, gancho de teclado, limite do DPAPI, falta de assinatura digital, relato privado);
   caminho do `venv` sem `C:\Users\<usuario>`; contagem de testes corrigida (41 → 108).
+
+**Fiscal de vazamento (`tools/checar_vazamentos.py`)**
+
+O repositório é público: "não entra nada que possa vazar" virou regra executável, não promessa. O fiscal
+varre **os arquivos versionados** (`git ls-files`) atrás de chave de API, chave privada, e-mail pessoal,
+caminho com nome de usuário do Windows e CPF. Sai com código 1 se achar algo, e **roda dentro do
+autoteste** (`teste_vazamentos`), então uma distração no commit aparece como teste vermelho.
+
+- As regras **não contêm** o nome desta máquina nem do usuário — se contivessem, o fiscal seria o
+  vazamento. Ele procura qualquer usuário que não esteja na lista de genéricos (`<usuario>`, `Public`…).
+- Exceções explícitas: `@users.noreply.github.com`, `example.com` e o placeholder `gsk_SUA_CHAVE_AQUI`.
+- Estado em 04/12/2026: `limpo: 67 arquivos versionados, nada pessoal encontrado`.
+
+**Decisão sobre este arquivo**: `00-STATUS.md` continua **público e versionado**. Tirar do rastreamento
+agora não esconderia nada — o arquivo já está no histórico, e reescrever de novo custaria um segundo
+`force-push` num repo já público. Em vez de esconder, a regra passou a ser verificável pelo fiscal acima.
 
 **Publicação (04/12/2026)**
 

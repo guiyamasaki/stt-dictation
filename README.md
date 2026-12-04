@@ -78,8 +78,10 @@ Detalhes e o cuidado com palavras que também existem em português normal: veja
 python -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 
-# testes automaticos (122 checagens, sem microfone)
+# testes automaticos (123 checagens, sem microfone)
 .venv\Scripts\python.exe tools\selftest.py
+# confere se nao entrou dado pessoal no que vai para o repo publico
+.venv\Scripts\python.exe tools\checar_vazamentos.py
 # com teste de transcricao real:
 .venv\Scripts\python.exe tools\selftest.py --wav amostra.wav
 
