@@ -157,10 +157,11 @@ class Config:
         "Inicia junto com o Windows. O app sincroniza esta opção com a chave Run do usuário a cada boot.",
         "true · false",
     )
-    keep_clipboard: bool = _campo(
-        False,
-        "Se true, nunca cola nada: só deixa o texto na área de transferência para você colar onde quiser.",
-        "true · false",
+    pasta_metricas: str = _campo(
+        "",
+        "Pasta comum entre PCs para somar o contador de uso (ex.: uma pasta do OneDrive). Vazia = conta só "
+        "este PC. Cada PC grava o próprio arquivo dentro dela, então nada é sobrescrito.",
+        "caminho de pasta · vazio",
     )
 
     # ── validacao / normalizacao ─────────────────────────────────────────
@@ -204,7 +205,11 @@ class Config:
             return cls().normalizar()
         conhecidos = {f.name for f in fields(cls)}
         filtrado = {k: v for k, v in dados.items() if k in conhecidos}
-        ignorados = set(dados) - conhecidos
+        # migracao: `keep_clipboard` existiu ate a 2.4.x e virou paste_mode="copy_only" (2.5.0)
+        if dados.get("keep_clipboard") is True and "paste_mode" not in dados:
+            filtrado["paste_mode"] = "copy_only"
+            log.info("config antiga: keep_clipboard migrado para paste_mode=copy_only")
+        ignorados = set(dados) - conhecidos - {"keep_clipboard"}
         if ignorados:
             log.info("chaves ignoradas na config: %s", sorted(ignorados))
         try:

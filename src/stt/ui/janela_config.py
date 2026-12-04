@@ -14,7 +14,7 @@ import os
 import threading
 import tkinter as tk
 import webbrowser
-from tkinter import messagebox, scrolledtext, ttk
+from tkinter import filedialog, messagebox, scrolledtext, ttk
 
 from .. import __version__, atualizacao, audio, config_doc, metricas, paths, secrets_store
 from .. import config as cfg_mod
@@ -276,6 +276,23 @@ class JanelaConfig(tk.Toplevel):
         ttk.Button(linha, text="Atualizar", command=self.atualizar_estatisticas).pack(side="left")
         ttk.Button(linha, text="Abrir métricas", command=self._abrir_metricas).pack(side="left", padx=8)
 
+        ttk.Separator(aba).pack(fill="x", pady=10)
+        linha = ttk.Frame(aba)
+        linha.pack(fill="x")
+        ttk.Label(linha, text="Somar com outros PCs", width=22, anchor="w").pack(side="left")
+        self.var_pasta = tk.StringVar()
+        ttk.Entry(linha, textvariable=self.var_pasta, width=34).pack(side="left")
+        ttk.Button(linha, text="Escolher…", command=self._escolher_pasta).pack(side="left", padx=6)
+        ttk.Button(linha, text="Limpar",
+                   command=lambda: self.var_pasta.set("")).pack(side="left")
+        self._ajuda(aba, "Usa o app em mais de um PC? Escolha uma pasta comum aos dois (uma do OneDrive "
+                         "serve). Cada PC grava o próprio arquivo dentro dela e o resumo soma todos — é o "
+                         "que importa, porque a cota de 100 por dia é da sua conta, não da máquina. "
+                         "Vazio = conta só este PC.")
+        self.lbl_compartilhado = ttk.Label(aba, text="", foreground=estilo.CINZA, wraplength=520,
+                                           justify="left")
+        self.lbl_compartilhado.pack(anchor="w", pady=(4, 0))
+
         self.atualizar_estatisticas()
 
     def atualizar_estatisticas(self) -> None:
@@ -292,6 +309,23 @@ class JanelaConfig(tk.Toplevel):
         self.lbl_cota.configure(text=f"{r.hoje_pedidos} de {metricas.COTA_PEDIDOS_DIA}")
         self.lbl_audio_dia.configure(
             text=f"{metricas.duracao(r.hoje_audio_s)} de {metricas.duracao(metricas.COTA_AUDIO_DIA_S)}")
+        base = metricas.pasta_compartilhada()
+        if base is None:
+            self.lbl_compartilhado.configure(text="")
+        else:
+            maquina = metricas.arquivo_da_maquina()
+            self.lbl_compartilhado.configure(
+                text=f"Somando com os outros PCs de: {base}  (este PC grava em {maquina.name if maquina else '?'})")
+
+    def _escolher_pasta(self) -> None:
+        """Pasta comum entre os PCs (OneDrive, Drive, rede)."""
+        escolhida = filedialog.askdirectory(
+            title="Pasta comum para somar o contador entre os PCs",
+            initialdir=self.var_pasta.get() or str(paths.pasta_dados()),
+            mustexist=True,
+        )
+        if escolhida:
+            self.var_pasta.set(escolhida)
 
     def _abrir_metricas(self) -> None:
         """Abre o arquivo de métricas no programa padrão (Bloco de Notas, Excel…)."""
@@ -427,6 +461,7 @@ class JanelaConfig(tk.Toplevel):
         self.var_autostart.set(c.start_with_windows)
         self.var_historico.set(c.save_history)
         self.var_metricas.set(c.salvar_metricas)
+        self.var_pasta.set(c.pasta_metricas)
         self.var_tema.set(next((k for k, v in TEMAS.items() if v == c.theme),
                                "Automático (segue o Windows)"))
 
@@ -464,6 +499,7 @@ class JanelaConfig(tk.Toplevel):
             start_with_windows=bool(self.var_autostart.get()),
             save_history=bool(self.var_historico.get()),
             salvar_metricas=bool(self.var_metricas.get()),
+            pasta_metricas=self.var_pasta.get().strip(),
         )
 
     # ── acoes ────────────────────────────────────────────────────────────

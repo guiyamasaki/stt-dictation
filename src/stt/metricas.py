@@ -11,12 +11,14 @@ from __future__ import annotations
 
 import json
 import logging
+import re
+import socket
 import time
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from . import paths
+from . import config, paths
 
 log = logging.getLogger(__name__)
 
@@ -107,6 +109,64 @@ def arquivo(caminho: Path | None = None) -> Path:
     return caminho or paths.pasta_dados() / "metricas.jsonl"
 
 
+def pasta_compartilhada(pasta: Path | str | None = None) -> Path | None:
+    """Pasta comum entre PCs (OneDrive, Drive, rede). None = contagem so local.
+
+    A cota da Groq e' **por organizacao**, nao por maquina: ditando no notebook e no
+    PC, cada um contava so o proprio uso e nenhum dos dois via o total. Com a pasta
+    comum, cada PC grava o SEU arquivo (`metricas-<maquina>.jsonl`) e a leitura soma
+    todos — sem conflito de sincronizacao, porque ninguem escreve no arquivo do outro.
+    """
+    if pasta is None:
+        try:
+            bruto = config.Config.carregar().pasta_metricas
+        except Exception:
+            bruto = ""
+        pasta = bruto
+    if not pasta:
+        return None
+    candidato = Path(str(pasta)).expanduser()
+    # pasta que nao existe agora (offline, pendrive fora) nao pode derrubar a leitura
+    return candidato if candidato.is_dir() else None
+
+
+def _nome_da_maquina() -> str:
+    try:
+        bruto = socket.gethostname().strip().lower()
+    except Exception:
+        bruto = ""
+    return re.sub(r"[^a-z0-9._-]", "-", bruto) or "pc"
+
+
+def arquivo_da_maquina(pasta: Path | str | None = None) -> Path | None:
+    """Arquivo deste PC dentro da pasta compartilhada (None se nao ha pasta)."""
+    base = pasta_compartilhada(pasta)
+    if base is None:
+        return None
+    return base / f"metricas-{_nome_da_maquina()}.jsonl"
+
+
+def _arquivos_a_ler(caminho: Path | None = None, pasta: Path | str | None = None) -> list[Path]:
+    alvos = [arquivo(caminho)]
+    # arquivo explicito (teste) so puxa a pasta compartilhada se ela for passada de proposito
+    if pasta is not None or caminho is None:
+        base = pasta_compartilhada(pasta)
+        if base is not None:
+            alvos += sorted(base.glob("metricas-*.jsonl"))
+    vistos: set[Path] = set()
+    unicos: list[Path] = []
+    for alvo in alvos:
+        try:
+            chave = alvo.resolve()
+        except OSError:
+            chave = alvo
+        if chave in vistos:
+            continue
+        vistos.add(chave)
+        unicos.append(alvo)
+    return unicos
+
+
 def registrar(
     coletor: Coletor,
     audio_s: float,
@@ -127,12 +187,19 @@ def registrar(
         "modelo": modelo,
         "resultado": resultado if resultado in RESULTADOS else "ok",
     }
-    try:
-        destino.parent.mkdir(parents=True, exist_ok=True)
-        with destino.open("a", encoding="utf-8") as f:
-            f.write(json.dumps(linha, ensure_ascii=False, separators=(",", ":")) + "\n")
-    except Exception as e:
-        log.warning("nao consegui gravar as metricas: %s", e)
+    destinos = [arquivo(caminho)]
+    if caminho is None:
+        compartilhado = arquivo_da_maquina()
+        if compartilhado is not None:
+            destinos.append(compartilhado)
+    texto = json.dumps(linha, ensure_ascii=False, separators=(",", ":")) + "\n"
+    for destino in destinos:
+        try:
+            destino.parent.mkdir(parents=True, exist_ok=True)
+            with destino.open("a", encoding="utf-8") as f:
+                f.write(texto)
+        except Exception as e:
+            log.warning("nao consegui gravar as métricas em %s: %s", destino, e)
 
 
 def _podar(destino: Path) -> None:
@@ -158,45 +225,49 @@ def _podar(destino: Path) -> None:
         log.warning("nao consegui podar as metricas: %s", e)
 
 
-def ler(caminho: Path | None = None, podar: bool = True) -> list[dict]:
-    """Le os registros. Linha estragada e' ignorada (medicao nunca derruba o app)."""
-    destino = arquivo(caminho)
-    if podar:
-        _podar(destino)
-    if not destino.exists():
-        return []
+def ler(caminho: Path | None = None, podar: bool = True, pasta: Path | str | None = None) -> list[dict]:
+    """Le os registros (local + arquivos dos outros PCs). Linha estragada e' ignorada."""
     registros: list[dict] = []
-    try:
-        conteudo = destino.read_text(encoding="utf-8", errors="replace")
-    except Exception as e:
-        log.warning("nao consegui ler as metricas: %s", e)
-        return []
-    for linha in conteudo.splitlines():
-        linha = linha.strip()
-        if not linha:
+    vistos: set[str] = set()
+    for destino in _arquivos_a_ler(caminho, pasta):
+        if podar:
+            _podar(destino)
+        if not destino.exists():
             continue
         try:
-            dado = json.loads(linha)
-            quando = datetime.strptime(dado["t"], "%Y-%m-%dT%H:%M:%S")
+            conteudo = destino.read_text(encoding="utf-8", errors="replace")
         except Exception as e:
-            # medir nunca pode derrubar o app: a linha estragada fica de fora e o log sabe
-            log.debug("linha de metrica ignorada (%s): %.60s", e, linha)
+            log.warning("nao consegui ler as métricas (%s): %s", destino, e)
             continue
-        registros.append({
-            "quando": quando,
-            "audio_s": float(dado.get("audio_s") or 0.0),
-            "envios": int(dado.get("envios") or 1),
-            "ms": int(dado.get("ms") or 0),
-            "modelo": str(dado.get("modelo") or ""),
-            "resultado": str(dado.get("resultado") or "ok"),
-        })
+        for linha in conteudo.splitlines():
+            linha = linha.strip()
+            if not linha or linha in vistos:
+                # dedupe: o mesmo ditado pode estar no arquivo local e no compartilhado
+                continue
+            vistos.add(linha)
+            try:
+                dado = json.loads(linha)
+                quando = datetime.strptime(dado["t"], "%Y-%m-%dT%H:%M:%S")
+            except Exception as e:
+                # medir nunca pode derrubar o app: a linha estragada fica de fora e o log sabe
+                log.debug("linha de metrica ignorada (%s): %.60s", e, linha)
+                continue
+            registros.append({
+                "quando": quando,
+                "audio_s": float(dado.get("audio_s") or 0.0),
+                "envios": int(dado.get("envios") or 1),
+                "ms": int(dado.get("ms") or 0),
+                "modelo": str(dado.get("modelo") or ""),
+                "resultado": str(dado.get("resultado") or "ok"),
+            })
     return registros
 
 
-def resumo(dias: int = 7, agora: datetime | None = None, caminho: Path | None = None) -> Resumo:
+def resumo(dias: int = 7, agora: datetime | None = None, caminho: Path | None = None,
+           pasta: Path | str | None = None) -> Resumo:
     """Soma o uso de hoje, da ultima hora e do periodo, e compara com o teto da Groq."""
     agora = agora or datetime.now()
-    registros = ler(caminho)
+    registros = ler(caminho, pasta=pasta)
     r = Resumo(agora=agora, periodo_dias=dias, arquivo=arquivo(caminho))
 
     hoje = agora.date()

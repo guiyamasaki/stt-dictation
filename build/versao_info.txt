@@ -3,8 +3,8 @@
 # GERADO por tools/gerar_versao_info.py — nao edite a mao.
 VSVersionInfo(
   ffi=FixedFileInfo(
-    filevers=(2, 4, 0, 0),
-    prodvers=(2, 4, 0, 0),
+    filevers=(2, 5, 0, 0),
+    prodvers=(2, 5, 0, 0),
     mask=0x3f,
     flags=0x0,
     OS=0x40004,
@@ -19,12 +19,12 @@ VSVersionInfo(
         '040904B0',
         [StringStruct('CompanyName', 'Guilherme Yamasaki'),
         StringStruct('FileDescription', 'STT Dictation - ditado por voz'),
-        StringStruct('FileVersion', '2.4.0'),
+        StringStruct('FileVersion', '2.5.0'),
         StringStruct('InternalName', 'STTDictation'),
         StringStruct('LegalCopyright', 'Uso pessoal'),
         StringStruct('OriginalFilename', 'STTDictation.exe'),
         StringStruct('ProductName', 'STT Dictation'),
-        StringStruct('ProductVersion', '2.4.0')])
+        StringStruct('ProductVersion', '2.5.0')])
       ]),
     VarFileInfo([VarStruct('Translation', [1033, 1200])])
   ]

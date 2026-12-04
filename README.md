@@ -53,6 +53,12 @@ Baixe o `.zip` em vez do instalador, extraia numa pasta e rode o `STTDictation.e
 `portatil.txt` junto, configuração, chave e histórico ficam numa pasta `dados` ao lado do executável —
 nada é escrito no `%APPDATA%`. Apague o `portatil.txt` para ele voltar ao padrão do Windows.
 
+### Usa em mais de um PC?
+
+A cota de 100 ditados/dia é da **sua conta** na Groq, não da máquina. Se você usa o app no PC e no
+notebook, abra **Configurações → Estatísticas → Somar com outros PCs** e escolha uma pasta comum aos
+dois (uma do OneDrive serve). Cada PC grava o próprio arquivo dentro dela e o resumo soma todos.
+
 ### Desinstalar
 
 Menu Iniciar → **Desinstalar o STT Dictation**. Ele remove o programa e os atalhos, e pergunta se você
@@ -78,7 +84,7 @@ Detalhes e o cuidado com palavras que também existem em português normal: veja
 python -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 
-# testes automaticos (123 checagens, sem microfone)
+# testes automaticos (145 checagens, sem microfone)
 .venv\Scripts\python.exe tools\selftest.py
 # confere se nao entrou dado pessoal no que vai para o repo publico
 .venv\Scripts\python.exe tools\checar_vazamentos.py
@@ -172,9 +178,19 @@ docs/               documento do produto, plano e acompanhamento (00-STATUS.md)
 
 ## Segurança e privacidade
 
-**O que sai da máquina**: só o áudio do ditado, para `api.groq.com`, por HTTPS, com a sua chave. Não
-existe telemetria, contador de usuários, nem checagem automática de versão nova — o app não fala com
-mais nada na internet.
+**Conferir o arquivo baixado**: todo release publica um `SHA256SUMS` como asset. Antes de executar:
+
+```powershell
+Get-FileHash .\STT-Dictation-Setup-<versao>.exe -Algorithm SHA256
+```
+
+O valor tem que ser igual ao do arquivo e ao do corpo do release. Sem assinatura de código, esse hash é
+a única forma de saber que o `.exe` é o que o build gerou. Para relatar um problema de segurança, use o
+relato privado (veja [SECURITY.md](SECURITY.md)).
+
+**O que sai da máquina**: só o áudio do ditado, para `api.groq.com`, por HTTPS, com a sua chave; e uma
+consulta a `api.github.com` **quando você aperta "Verificar atualizações"** (nada automático). Sem
+telemetria, sem contador de usuários.
 
 **O que fica no disco**: só configuração, a chave cifrada, o log, o contador de uso (números) e, se você
 ligar, o histórico em texto puro. O áudio nunca é gravado em arquivo: ele é montado em memória, enviado

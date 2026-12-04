@@ -20,6 +20,11 @@ Remove-Item -Recurse -Force "$raiz\build\_pyinstaller", "$raiz\dist" -ErrorActio
 Write-Output "  atualizando a versao das propriedades do .exe"
 & $py "$raiz\tools\gerar_versao_info.py" | Select-Object -Last 1
 
+# a receita do instalador tambem sai de __version__: sem isso, um bump gerava .exe novo
+# com instalador de versao antiga (o nome do Setup e o AppVersion ficavam para tras)
+Write-Output "  atualizando a receita do instalador"
+& $py "$raiz\tools\gerar_instalador.py" | Select-Object -Last 1
+
 Write-Output "[2/4] compilando (leva de 1 a 2 minutos)"
 & $py -m PyInstaller --noconfirm --clean `
     --workpath "$raiz\build\_pyinstaller" `

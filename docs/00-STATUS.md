@@ -8,11 +8,11 @@
 | 1 | **Documento** | ✅ **concluído** | Está escrito o que o app é, o que faz, o que não faz, e as decisões com o porquê. Nome mantido: **STT Dictation** |
 | 2 | **Plano** | ✅ **concluído e executado** | Estava escrito como se executa: arquitetura, etapas, riscos, testes e critérios de aceite. Executado até o fim |
 | 3 | **Código** | ✅ **concluída** — E1 revertida · E2, E3, E4, E5, E7 e E8 concluídas | Implementado e testado no ambiente de desenvolvimento |
-| 4 | **Produção** | ✅ **concluída** — versão **2.4.0** buildada e instalada no PC (04/12/2026) | `.exe`, instalador, pacote portátil, Releases e aviso sobre a v1. Falta só a E6: o teste no notebook |
+| 4 | **Produção** | ✅ **concluída** — versão **2.5.0** buildada e instalada no PC (04/12/2026) | `.exe`, instalador, pacote portátil, Releases e aviso sobre a v1. Falta só a E6: o teste no notebook |
 
 ## Por onde começar (quem pega o trabalho agora)
 
-**Estado**: `main` = **2.4.0**, buildada e instalada no PC principal em 04/12/2026, e `origin/main` igual ao
+**Estado**: `main` = **2.5.0**, buildada e instalada no PC principal em 04/12/2026, e `origin/main` igual ao
 local — não há nada pendente de commit.
 
 **As três últimas mudanças** (cada uma com seção própria mais abaixo): a cota nova da Groq
@@ -22,7 +22,7 @@ antes delas, o VAD contra crédito de legenda e a cadeia de microfones (2.3.0).
 **Ordem de leitura para continuar:**
 
 1. este arquivo, até a seção **Próximos passos** (no fim) — é lá que está a decisão em aberto;
-2. `docs/notas-versao-2.4.0.md` (botão de versão), `docs/notas-versao-2.3.2.md` e `2.3.1`;
+2. `docs/notas-versao-2.5.0.md` (atalho, microfone e contador somado), `2.4.0` (botão de versão) e `2.3.2`;
 3. `src/stt/transcribe.py`: `CotaEsgotada`, `_cota_esgotada()`, e o parâmetro `ao_enviar` do `transcrever()`;
 4. `src/stt/metricas.py`: `registrar()`, `resumo()`, `texto()`;
 5. `docs/02-plano.md` — arquitetura original, se precisar do desenho geral.
@@ -32,6 +32,8 @@ antes delas, o VAD contra crédito de legenda e a cadeia de microfones (2.3.0).
 - **decisão do fallback** depois de ~3 dias de contador (regra na seção *Próximos passos*) — o contador
   está coletando desde 04/12;
 - **E6**: o teste no notebook;
+- **levas 2 e 3 do backlog** (`docs/04-backlog.md`) — estado compartilhado entre ditados, não perder o
+  ditado (último texto + métodos de colagem), diagnóstico em um clique, CI e build reprodutível;
 - ~~abrir o repositório (público)~~ — **feito em 04/12/2026**: histórico reescrito, `LICENSE` MIT,
   auditoria fechada e repositório público (seção *Revisão de segurança*);
 - ~~botão de verificar a versão~~ — **feito na 2.4.0** (aba *Sistema*, `atualizacao.py`);
@@ -71,7 +73,7 @@ chegar, o código é ajustado ao plano, e só então vem a produção.
 
 ## O que já existe hoje (no PC principal)
 
-**Desde 04/12/2026:** a versão **instalada 2.4.0** é a que roda — em
+**Desde 04/12/2026:** a versão **instalada 2.5.0** é a que roda — em
 `%LOCALAPPDATA%\Programs\STTDictation`, com atalhos na Área de Trabalho e no menu Iniciar, e
 autostart ligado apontando para o executável instalado. O projeto em `C:\Users\<usuario>\stt-dictation`
 continua sendo o ambiente de **desenvolvimento** (é de lá que saem as próximas versões).
@@ -508,6 +510,39 @@ histórico reescrito (uma identidade só, sem e-mail pessoal).
 
 Mudança visível: botão **Verificar atualizações** na aba *Sistema* (detalhes em
 `docs/notas-versao-2.4.0.md`). Instalado e conferido: o `.exe` que roda no PC é o mesmo do release.
+
+## Release v2.5.0 (04/12/2026)
+
+| artefato | tamanho | SHA256 |
+|---|---|---|
+| `STT-Dictation-Setup-2.5.0.exe` | 27,2 MB | `0f181f6105b95c36b3d2324e65af181542aaa97dfc8ab818e75cb7957eadfecd` |
+| `STT-Dictation-portatil-2.5.0.zip` | 37,2 MB | `e5a93ea7491e16ca807e3d46fe7757ad9a2c218cc7f29a986cfd9e81c0f8067a` |
+| `dist\STTDictation\STTDictation.exe` | 83 MB (pasta) | `4fd70a05b479719929b3444d477f8dd23df4d3d152356acde1cbaf0dc11dd4b3` |
+
+Publicado com **SHA256SUMS.txt** como asset (o build já calculava os hashes e eles morriam no console —
+agora dá para conferir o download). O `build.ps1` passou a regenerar `build/instalador.iss`, então um
+bump de versão não deixa mais o instalador com nome antigo.
+
+## Atalho, microfone e contador somado entre PCs (2.5.0)
+
+Primeira leva do `docs/04-backlog.md`, toda de correção local (sem mexer na arquitetura):
+
+- **Alt+F4 deixou de iniciar ditado** — `hotkeys.modificador_extra()` recusa qualquer modificador que
+  não faça parte do atalho (antes, atalho sem modificador considerava "nenhum" como "tudo certo").
+- **Trocar o microfone vale na hora** — `Gravador.definir_dispositivo()` fecha o stream e a próxima
+  fala já usa o aparelho novo; se a troca chegar no meio de um ditado, ela espera o ditado terminar.
+- **`keep_clipboard` fundido em `paste_mode`** — o campo fantasma (existia na config, mandava mais que a
+  interface) migra sozinho para `copy_only`.
+- **Assistente não liga mais o autostart sozinho**, e o resumo mostra o modo de entrega real.
+- **Destino da API fixo** (`base_url` explícito): `GROQ_BASE_URL` no ambiente não redireciona mais áudio
+  nem chave.
+- **Contador somando PCs** (feature): aba *Estatísticas* → *Somar com outros PCs*, uma pasta comum
+  (OneDrive serve). Cada PC grava `metricas-<maquina>.jsonl` e a leitura soma todos, com dedupe de linha
+  repetida. Isso importa porque a cota é da **conta**, não da máquina — sem isso a decisão do fallback
+  sairia de números pela metade.
+
+**Verificado**: 23 checagens novas (**145 no total**, TUDO OK), `ruff` limpo e a aba conferida na janela
+real (campo e botões dentro da largura, nada truncado).
 
 ## Revisão de segurança antes de abrir o repositório (04/12/2026)
 

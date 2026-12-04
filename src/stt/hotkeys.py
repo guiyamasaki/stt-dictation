@@ -41,6 +41,26 @@ def validar(hotkey: str) -> tuple[bool, str]:
     return True, "ok"
 
 
+MODIFICADORES = ("ctrl", "alt", "shift", "windows")
+
+
+def modificador_extra(mods_configurados: list[str], pressionado=None) -> bool:
+    """True se ha modificador apertado que nao faz parte do atalho.
+
+    Sem essa checagem, um atalho sem modificador (o padrao `f4`) dispara tambem em
+    **Alt+F4** (fechar janela), Ctrl+F4 (fechar aba no Excel/Word) e Shift+F4 — o app
+    bipava, gravava e respondia "muito curto" no meio de fechar uma janela.
+    """
+    alvo = {m.lower() for m in (mods_configurados or [])}
+    if pressionado is None:
+        pressionado = keyboard.is_pressed
+    try:
+        return any(pressionado(m) for m in MODIFICADORES if m not in alvo)
+    except Exception:
+        # sem gancho ativo nao da para saber: nao bloqueia o ditado por isso
+        return False
+
+
 class Atalhos:
     """Registra as teclas globais. Nada e suprimido: a tecla continua chegando
     nos jogos e programas, igual ao comportamento da primeira versao."""
@@ -153,6 +173,10 @@ class Atalhos:
                     if self._pressionado:      # repique de tecla segurada
                         return
                     if not self._mods_pressionados(self._mods):
+                        return
+                    if modificador_extra(self._mods):
+                        # Alt+F4, Ctrl+F4, Shift+F4... nao sao ditado
+                        log.debug("tecla de falar ignorada: modificador extra pressionado")
                         return
                     self._pressionado = True
                 self._disparar(self.ao_pressionar)

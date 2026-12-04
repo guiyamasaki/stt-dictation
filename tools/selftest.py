@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -579,6 +580,117 @@ def teste_atualizacao() -> None:
            atualizacao.buscar_ultima(abrir=abrir_com(b"nao e json")) is None)
 
 
+def teste_modificador_extra() -> None:
+    print("\n== atalho nao dispara com modificador de fora (Alt+F4)")
+    # dublê: diz quais modificadores estao apertados neste instante
+    def apertados(*quais):
+        return lambda tecla: tecla in quais
+
+    checar("F4 puro passa", not hotkeys.modificador_extra([], apertados()))
+    checar("Alt+F4 NAO passa", hotkeys.modificador_extra([], apertados("alt")))
+    checar("Ctrl+F4 NAO passa", hotkeys.modificador_extra([], apertados("ctrl")))
+    checar("Shift+F4 NAO passa", hotkeys.modificador_extra([], apertados("shift")))
+    checar("ctrl+alt+space aceita ctrl+alt",
+           not hotkeys.modificador_extra(["ctrl", "alt"], apertados("ctrl", "alt")))
+    checar("ctrl+alt+space recusa alt+shift",
+           hotkeys.modificador_extra(["ctrl", "alt"], apertados("alt", "shift")))
+    checar("sem gancho ativo nao bloqueia (is_pressed estoura)", not hotkeys.modificador_extra(
+        [], lambda _t: (_ for _ in ()).throw(RuntimeError("sem hook"))))
+
+
+def teste_config_migracao() -> None:
+    print("\n== config antiga (keep_clipboard) migrada")
+    with tempfile.TemporaryDirectory() as td:
+        caminho = Path(td) / "config.json"
+        caminho.write_text(json.dumps({"keep_clipboard": True}), encoding="utf-8")
+        c = config.Config.carregar(caminho)
+        checar("keep_clipboard=true virou paste_mode=copy_only",
+               c.paste_mode == "copy_only", c.paste_mode)
+        caminho.write_text(json.dumps({"keep_clipboard": True, "paste_mode": "paste_enter"}),
+                           encoding="utf-8")
+        c = config.Config.carregar(caminho)
+        checar("paste_mode explicito tem prioridade", c.paste_mode == "paste_enter", c.paste_mode)
+    campos = {f.name for f in __import__("dataclasses").fields(config.Config)}
+    checar("keep_clipboard saiu da config", "keep_clipboard" not in campos)
+    checar("pasta_metricas entrou", "pasta_metricas" in campos)
+
+
+def teste_troca_microfone() -> None:
+    print("\n== troca de microfone sem reiniciar o app")
+    g = audio.Gravador(dispositivo=None)
+    g.definir_dispositivo(7)
+    checar("dispositivo trocado na hora", g.dispositivo == 7, str(g.dispositivo))
+    g.definir_dispositivo(7)
+    checar("mesmo dispositivo nao mexe em nada", g.dispositivo == 7 and not g._troca_pendente)
+    g._gravando = True
+    g.definir_dispositivo(9)
+    checar("troca durante a fala fica pendente", g._troca_pendente and g.dispositivo == 9)
+    g.parar()
+    checar("troca aplicada quando o ditado termina", not g._troca_pendente)
+
+
+def teste_metricas_compartilhadas() -> None:
+    print("\n== contador somando dois PCs")
+    with tempfile.TemporaryDirectory() as td:
+        base = Path(td)
+        local = base / "local.jsonl"
+        pasta = base / "nuvem"
+        pasta.mkdir()
+        agora = datetime.now().replace(hour=10, minute=0, second=0, microsecond=0)
+
+        def linha(hora: int, audio: float = 10.0) -> str:
+            return json.dumps({"t": agora.replace(hour=hora).strftime("%Y-%m-%dT%H:%M:%S"),
+                               "audio_s": audio, "envios": 1, "ms": 100,
+                               "modelo": "turbo", "resultado": "ok"})
+
+        # este PC gravou 1 ditado no local E no arquivo dele na pasta comum (duplicata)
+        local.write_text(linha(9) + "\n", encoding="utf-8")
+        (pasta / "metricas-pc-a.jsonl").write_text(linha(9) + "\n" + linha(10) + "\n",
+                                                   encoding="utf-8")
+        (pasta / "metricas-notebook.jsonl").write_text(linha(11) + "\n", encoding="utf-8")
+
+        r = metricas.resumo(dias=7, agora=agora, caminho=local, pasta=pasta)
+        checar("soma os ditados dos dois PCs", r.hoje_ditados == 3, str(r.hoje_ditados))
+        checar("a mesma linha em dois arquivos conta uma vez", r.hoje_pedidos == 3,
+               str(r.hoje_pedidos))
+        checar("audio somado dos dois", abs(r.hoje_audio_s - 30.0) < 0.01, f"{r.hoje_audio_s}s")
+        checar("nome do arquivo por maquina", metricas.arquivo_da_maquina(pasta).name.startswith(
+            "metricas-"), metricas.arquivo_da_maquina(pasta).name)
+        checar("pasta que nao existe nao quebra", metricas.pasta_compartilhada(base / "nao-existe")
+               is None)
+
+
+def teste_destino_fixo() -> None:
+    print("\n== destino fixo da API (GROQ_BASE_URL nao manda no app)")
+    import types
+
+    capturado: dict = {}
+    falso = types.ModuleType("groq")
+
+    class GroqFalso:
+        def __init__(self, **kwargs):
+            capturado.update(kwargs)
+
+    falso.Groq = GroqFalso
+    antes_env = os.environ.get("GROQ_BASE_URL")
+    antes_mod = sys.modules.get("groq")
+    os.environ["GROQ_BASE_URL"] = "http://servidor-do-atacante"
+    sys.modules["groq"] = falso
+    try:
+        transcribe._cliente("gsk_teste_1234567890abcdefghij")
+    finally:
+        sys.modules.pop("groq", None)
+        if antes_mod is not None:
+            sys.modules["groq"] = antes_mod
+        if antes_env is None:
+            os.environ.pop("GROQ_BASE_URL", None)
+        else:
+            os.environ["GROQ_BASE_URL"] = antes_env
+    checar("cliente ignora GROQ_BASE_URL do ambiente",
+           capturado.get("base_url") == transcribe.URL_GROQ, str(capturado.get("base_url")))
+    checar("destino e' https", str(capturado.get("base_url", "")).startswith("https://"))
+
+
 def teste_vazamentos() -> None:
     print("\n== dado pessoal no que vai para o git")
     achados = encontrar_vazamentos()
@@ -634,6 +746,11 @@ def main() -> int:
     teste_metricas()
     teste_atualizacao()
     teste_vazamentos()
+    teste_modificador_extra()
+    teste_config_migracao()
+    teste_troca_microfone()
+    teste_metricas_compartilhadas()
+    teste_destino_fixo()
     teste_fallback_microfone()
     teste_cofre()
     teste_chave_instalada()

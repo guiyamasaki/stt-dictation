@@ -18,6 +18,10 @@ log = logging.getLogger(__name__)
 
 TENTATIVAS = 4
 
+# Destino fixo da API. Deliberadamente fora do ambiente: `GROQ_BASE_URL` e lido pelo
+# SDK e permitiria redirecionar audio+chave para outro host sem o usuario perceber.
+URL_GROQ = "https://api.groq.com"
+
 
 def para_wav(pcm: np.ndarray, sr: int = SR) -> io.BytesIO:
     """Empacota o audio float32 (-1..1) num WAV 16 bits mono em memoria."""
@@ -34,8 +38,14 @@ def para_wav(pcm: np.ndarray, sr: int = SR) -> io.BytesIO:
 
 
 def _cliente(chave: str):
+    """Cliente da Groq com destino FIXO.
+
+    Sem `base_url` explicito, o SDK le `GROQ_BASE_URL` do ambiente: um `setx` de
+    terceiro (ou um instalador mal-intencionado) mandaria todo o audio — e a chave —
+    para outro host, inclusive por http. Aqui o destino nao vem de fora do codigo.
+    """
     from groq import Groq
-    return Groq(api_key=chave)
+    return Groq(api_key=chave, base_url=URL_GROQ)
 
 
 def _espera_sugerida(erro: Exception, tentativa: int) -> float:

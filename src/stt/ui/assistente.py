@@ -12,9 +12,9 @@ import tkinter as tk
 import webbrowser
 from tkinter import ttk
 
-from .. import config as cfg_mod
 from .. import hotkeys, secrets_store
 from . import estilo
+from .janela_config import MODOS_ROTULO
 
 log = logging.getLogger(__name__)
 
@@ -248,8 +248,7 @@ class Assistente(tk.Toplevel):
         resumo = (
             f"Tecla para falar:  {self.cfg.hotkey.upper()}\n"
             f"Chave da Groq:  {chave}\n"
-            f"Modo de entrega:  {cfg_mod.Config().paste_mode} "
-            f"({'cola o texto' if self.cfg.paste_mode == 'paste' else self.cfg.paste_mode})\n"
+            f"Modo de entrega:  {MODOS_ROTULO.get(self.cfg.paste_mode, self.cfg.paste_mode)}\n"
             f"Microfone:  {'o padrão do Windows' if not self.cfg.input_device else self.cfg.input_device}\n"
             f"Iniciar com o Windows:  {'sim' if self.cfg.start_with_windows else 'não'}"
         )
@@ -269,6 +268,11 @@ class Assistente(tk.Toplevel):
 
     # ── encerramento ─────────────────────────────────────────────────────
     def aplicar(self) -> None:
-        """Grava as escolhas do assistente na configuracao."""
-        novo = self.cfg.com(start_with_windows=True)
+        """Grava as escolhas do assistente na configuracao.
+
+        Nao mexe em `start_with_windows`: o assistente nao pergunta isso, e antes ele
+        gravava True na marra — a pessoa terminava o wizard e ganhava o app no boot
+        sem ter pedido (logo depois de ler "Iniciar com o Windows: não").
+        """
+        novo = self.cfg.com()
         self.app.aplicar_config(novo)

@@ -256,7 +256,7 @@ class App:
             # privacidade: o log NAO guarda o que voce ditou, so o tamanho.
             # Quem quiser o texto liga o "historico dos ditados" nas configuracoes.
             log.info("transcrito: %d caracteres", len(texto))
-            modo = "copy_only" if self.cfg.keep_clipboard else self.cfg.paste_mode
+            modo = self.cfg.paste_mode
             try:
                 resultado = inject.injetar(texto, modo, self._cancelar)
             except Exception:
@@ -311,6 +311,7 @@ class App:
             self.atalhos.trocar_hotkey(novo.hotkey)
         self.gravador.definir_bipe(novo.beep_freq_hz, novo.beep_ms, novo.beep_volume)
         self.gravador.definir_aquecimento(novo.warm_seconds)
+        self.gravador.definir_dispositivo(audio.resolver_dispositivo(novo.input_device))
         try:
             config_doc.escrever(novo)
         except Exception as e:
@@ -496,6 +497,7 @@ class App:
         self.atalhos.trocar_hotkey(novo.hotkey)
         self.gravador.definir_bipe(novo.beep_freq_hz, novo.beep_ms, novo.beep_volume)
         self.gravador.definir_aquecimento(novo.warm_seconds)
+        self.gravador.definir_dispositivo(audio.resolver_dispositivo(novo.input_device))
         try:
             autostart.definir(novo.start_with_windows)
         except Exception:

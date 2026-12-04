@@ -13,18 +13,18 @@ dor real fica na seção 5.
 
 | # | problema | onde | quem sente | esforço |
 |---|---|---|---|---|
-| 1.1 ✔ | **Trocar o microfone na janela não muda nada até reiniciar.** `aplicar_config` propaga tecla, bipe, aquecimento e autostart — menos o microfone, que é resolvido uma única vez no `__init__` | `app.py:492-509`, `audio.py` | os dois (headset x interno) | S |
-| 1.2 ✔ | **Alt+F4 começa um ditado.** Com atalho sem modificador, `_mods_pressionados([])` devolve `True` e fecha janela vira "falar" (bipa, grava, responde "muito curto"). F4 puro também repete a última ação no Excel/Word | `hotkeys.py:118-121`, `:134-152` | os dois, todo dia | S |
+| 1.1 ✔ **feito 2.5.0** | **Trocar o microfone na janela não muda nada até reiniciar.** `aplicar_config` propaga tecla, bipe, aquecimento e autostart — menos o microfone, que é resolvido uma única vez no `__init__` | `app.py:492-509`, `audio.py` | os dois (headset x interno) | S |
+| 1.2 ✔ **feito 2.5.0** | **Alt+F4 começa um ditado.** Com atalho sem modificador, `_mods_pressionados([])` devolve `True` e fecha janela vira "falar" (bipa, grava, responde "muito curto"). F4 puro também repete a última ação no Excel/Word | `hotkeys.py:118-121`, `:134-152` | os dois, todo dia | S |
 | 1.3 ~ | **Estado compartilhado entre ditados.** Esc durante a transcrição + nova fala pode colar o texto cancelado e perder o ditado novo (o `finally` zera o estado por cima) | `app.py:86-115, 273-276` | autor (ditado picado) | M |
-| 1.4 ✔ | **`keep_clipboard` fantasma.** Existe na config, tem prioridade sobre `paste_mode` em `app.py:259` e **não existe na janela**: um JSON antigo faz o app só copiar enquanto a aba mostra "Só colar o texto" | `config.py:160`, `app.py:259` | risco silencioso | S |
-| 1.5 ✔ | **Assistente liga o autostart sozinho** (`com(start_with_windows=True)` fixo), logo depois de mostrar "Iniciar com o Windows: não" | `assistente.py:245-274` | esposa | S |
+| 1.4 ✔ **feito 2.5.0** | **`keep_clipboard` fantasma.** Existe na config, tem prioridade sobre `paste_mode` em `app.py:259` e **não existe na janela**: um JSON antigo faz o app só copiar enquanto a aba mostra "Só colar o texto" | `config.py:160`, `app.py:259` | risco silencioso | S |
+| 1.5 ✔ **feito 2.5.0** | **Assistente liga o autostart sozinho** (`com(start_with_windows=True)` fixo), logo depois de mostrar "Iniciar com o Windows: não" | `assistente.py:245-274` | esposa | S |
 
 ## 2. Segurança e higiene do repositório público
 
 | # | problema | onde | risco | esforço |
 |---|---|---|---|---|
 | 2.1 ✔ | **`main` e as tags sem proteção** (`GET .../protection` → 404 "Branch not protected"). Force-push e retag entram sem revisão — e o app usa a tag para dizer "existe versão nova" | GitHub | alto: release forjado | S |
-| 2.2 ✔ | **`GROQ_BASE_URL` do ambiente redireciona a API** (`groq/_client.py:89`); com `http://` o áudio e a chave iriam para outro host. `GROQ_API_KEY` também tem precedência sobre o cofre | `transcribe.py:36-38` | alto se houver vetor local | S |
+| 2.2 ✔ **feito 2.5.0** | **`GROQ_BASE_URL` do ambiente redireciona a API** (`groq/_client.py:89`); com `http://` o áudio e a chave iriam para outro host. `GROQ_API_KEY` também tem precedência sobre o cofre | `transcribe.py:36-38` | alto se houver vetor local | S |
 | 2.3 ✔ | **Release sem SHA publicado**: o build calcula os hashes e eles morrem no console; o README manda ignorar o SmartScreen sem dar como conferir o arquivo | `build.ps1:70`, release | alto (integridade) | S |
 | 2.4 ✔ | **Relato privado de vulnerabilidade desligado** (`{"enabled":false}`) e o README manda usar esse canal; sem `SECURITY.md` | GitHub, `README.md:199` | médio | S |
 | 2.5 ~ | **Pasta de dados sem DACL própria** — herda `%APPDATA%`; nesta máquina um grupo não-admin tem leitura (histórico, guia com jargões, blob da chave) | `paths.py:22-29` | médio | M |
@@ -76,3 +76,11 @@ por quê".
 **Leva 3:** 4.1, 4.2, 4.5 — CI + build reprodutível + selftest separado por hardware.
 
 Cada leva: `ruff` + `selftest` verdes, nota de versão, release com SHA, e instalação local conferida.
+
+## Feito depois da revisão
+
+- **2.5.0** (04/12/2026): itens 1.1, 1.2, 1.4, 1.5 e 2.2 do backlog, mais a **contagem compartilhada
+  entre PCs** (aba *Estatísticas*), que resolve a estatística furada de quem dita em duas máquinas.
+- GitHub, no mesmo dia: **ruleset em `main`** (PR + aprovação, sem force-push) e em `refs/tags/v*`
+  (tag imutável), **relato privado de vulnerabilidade** ligado e `SECURITY.md` publicado; o release
+  passou a trazer **SHA256SUMS** como asset.

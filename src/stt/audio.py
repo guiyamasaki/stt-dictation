@@ -330,6 +330,8 @@ class Gravador:
         self.ja_captou = threading.Event()
         # True quando o microfone preferido nao abriu e o app caiu no reserva
         self._usou_fallback = False
+        # pedido de troca de microfone que chegou no meio de um ditado
+        self._troca_pendente = False
         self._dispositivo_em_uso: int | None = None
 
     # ── ciclo de vida ────────────────────────────────────────────────────
@@ -481,6 +483,26 @@ class Gravador:
         """0 = solta o microfone assim que a tecla e solta (audio volta na hora)."""
         self.warm_seconds = max(0, int(segundos))
 
+    def definir_dispositivo(self, dispositivo: int | None) -> None:
+        """Troca o microfone sem reiniciar o app (a proxima gravacao ja usa o novo).
+
+        Antes o dispositivo era resolvido uma unica vez no __init__: salvar outro
+        microfone na janela nao mudava nada ate fechar e abrir o app.
+        """
+        with self._lock:
+            if dispositivo == self.dispositivo:
+                return
+            self.dispositivo = dispositivo
+            gravando = self._gravando
+            if gravando:
+                # nao corta o ditado em andamento: a troca vale do proximo em diante
+                self._troca_pendente = True
+                log.info("microfone sera trocado depois deste ditado (dispositivo=%s)", dispositivo)
+                return
+        self._quer_stream = False
+        self._fechar_stream()
+        log.info("microfone trocado para dispositivo=%s", dispositivo)
+
     def iniciar(self, usar_beep: bool = True) -> None:
         """Comeca a gravar (ja incluindo o pre-roll)."""
         with self._lock:
@@ -500,6 +522,12 @@ class Gravador:
             self._gravando = False
             self._ultima_gravacao = time.monotonic()
             buf, self._buf = self._buf, []
+            trocar = self._troca_pendente
+            self._troca_pendente = False
+        if trocar:
+            # microfone pedido durante a fala: fecha agora, ainda com o audio ja capturado
+            self._quer_stream = False
+            self._fechar_stream()
         if not buf:
             return np.zeros(0, dtype=np.float32)
         return np.concatenate(buf).astype(np.float32)
