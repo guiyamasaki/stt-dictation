@@ -1,7 +1,7 @@
 # 01 — Documento: o que é o produto
 
 > Etapa **1 de 4** (documento → plano → código → produção) · versão 0.1 · 17/10/2026
-> Estado: **para revisão do Guilherme**. Nada aqui vira código antes da tua aprovação.
+> Estado: **para revisão do autor**. Nada aqui vira código antes da tua aprovação.
 
 ---
 
@@ -22,7 +22,7 @@ onde o cursor estiver, em qualquer programa.
 
 ## 3. Para quem
 
-- **Primário:** Guilherme — PCGAMER (headset Bluetooth QCY H3) e notebook.
+- **Primário:** o autor — PC principal (headset Bluetooth QCY H3) e notebook.
 - **Secundário:** pessoas leigas, que vão receber um `.exe` e precisar de um passo a passo.
   Isso cria o requisito de **assistente de primeira execução ilustrado**.
 
@@ -133,10 +133,10 @@ macOS/Linux · múltiplos perfis de configuração · inserir texto sem área de
 | ID | Pergunta | Situação |
 |---|---|---|
 | Q1 | **Nome do produto** | ✅ **decidido: "STT Dictation"** — chegou a ser renomeado para "Dita" e a decisão foi desfeita: o nome descritivo ficou melhor. Vale para a pasta do projeto, o atalho, o instalador, o repositório, o título da janela e a pasta de dados |
-| Q2 | Idioma da interface | ✅ **decidido: só português** (para o Guilherme e pessoas próximas) |
+| Q2 | Idioma da interface | ✅ **decidido: só português** (para o autor e pessoas próximas) |
 | Q3 | Assinatura digital | ✅ **decidido: aceitar o aviso do SmartScreen** por enquanto; revisitar se um dia for distribuir de verdade |
 | Q4 | Modelo **turbo** como padrão, com opção de trocar para o large-v3 | 🟡 recomendação técnica: **sim** (mais rápido e mais barato); confirmar no plano |
-| Q5 | O que o instalador faz com a pasta antiga da v1 | ✅ **decidido: só avisa e mostra o caminho** — o Guilherme apaga na mão (nada de apagar arquivo dele sem pedir) |
+| Q5 | O que o instalador faz com a pasta antiga da v1 | ✅ **decidido: só avisa e mostra o caminho** — o autor apaga na mão (nada de apagar arquivo dele sem pedir) |
 | Q6 | Onde instalar | 🟡 recomendação técnica: `%LOCALAPPDATA%\Programs` (por usuário, **sem senha de administrador**); confirmar no plano |
 | Q7 | Atalho de teclado só para abrir as Configurações | ⚪ pendente — conveniência, decide-se no plano |
 | Q8 | Modo demonstração para quem não tem chave da Groq | 🟡 recomendação técnica: **não** (esforço extra, pouco uso); confirmar no plano |

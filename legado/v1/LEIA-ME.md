@@ -9,6 +9,6 @@ Ficou aqui por dois motivos:
 
 ## Aviso importante
 
-A pasta original (`C:\Users\gui_y\STTDictation`) guardava a chave da API da Groq **em texto puro**, em dois arquivos `groq_key.txt` e dentro de `instalar_tudo.bat`. Ao trazer o código para cá, **toda chave foi substituída por `gsk_SUA_CHAVE_AQUI`** — este repositório não tem segredo nenhum.
+A pasta original (`C:\Users\<usuario>\STTDictation`) guardava a chave da API da Groq **em texto puro**, em dois arquivos `groq_key.txt` e dentro de `instalar_tudo.bat`. Ao trazer o código para cá, **toda chave foi substituída por `gsk_SUA_CHAVE_AQUI`** — este repositório não tem segredo nenhum.
 
 Não use esta versão: ela guarda a chave em texto puro e não tem nada do que foi construído depois (interface, assistente, correções de vocabulário, instalador, atualização por cima). É só memória.

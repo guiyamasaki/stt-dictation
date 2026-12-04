@@ -12,7 +12,7 @@
 
 ## Por onde começar (quem pega o trabalho agora)
 
-**Estado**: `main` = **2.3.1**, buildada e instalada no PCGAMER em 04/12/2026, e `origin/main` igual ao
+**Estado**: `main` = **2.3.1**, buildada e instalada no PC principal em 04/12/2026, e `origin/main` igual ao
 local — não há nada pendente de commit.
 
 **As três últimas mudanças** (cada uma com seção própria mais abaixo): a cota nova da Groq
@@ -69,30 +69,30 @@ headset, o Whisper inventando texto no silêncio, o bipe estridente, o atalho qu
 A partir daqui a ordem passa a ser respeitada: este documento define o alvo, o plano diz como
 chegar, o código é ajustado ao plano, e só então vem a produção.
 
-## O que já existe hoje (no PCGAMER)
+## O que já existe hoje (no PC principal)
 
 **Desde 04/12/2026:** a versão **instalada 2.3.1** é a que roda — em
 `%LOCALAPPDATA%\Programs\STTDictation`, com atalhos na Área de Trabalho e no menu Iniciar, e
-autostart ligado apontando para o executável instalado. O projeto em `C:\Users\gui_y\stt-dictation`
+autostart ligado apontando para o executável instalado. O projeto em `C:\Users\<usuario>\stt-dictation`
 continua sendo o ambiente de **desenvolvimento** (é de lá que saem as próximas versões).
 
-Legado mantido como rede de segurança: `C:\Users\gui_y\STTDictation` (a v1, que ainda tem a chave
+Legado mantido como rede de segurança: `C:\Users\<usuario>\STTDictation` (a v1, que ainda tem a chave
 em texto puro) e `%APPDATA%\STTDictation-backup-20261017-1322`.
 
-- App funcionando em `C:\Users\gui_y\stt-dictation`, rodando na bandeja com a tecla F4.
+- App funcionando em `C:\Users\<usuario>\stt-dictation`, rodando na bandeja com a tecla F4.
 - Chave da Groq cifrada no Cofre do Windows.
 - 37 verificações automáticas (`tools/selftest.py`), todas passando.
 - Autostart e atalho da Área de Trabalho apontando para o app.
 - Config preservada: F4, bipe 500 Hz a 5%, sem Enter, microfone fecha na hora.
-- Rollback disponível: `C:\Users\gui_y\STTDictation` (a v1, bem antiga) e
+- Rollback disponível: `C:\Users\<usuario>\STTDictation` (a v1, bem antiga) e
   `%APPDATA%\STTDictation-backup-20261017-1322`.
-- **Sobras da renomeação desfeita**, a apagar quando o Guilherme autorizar:
-  `C:\Users\gui_y\dita` (cópia do projeto) e `%APPDATA%\Dita` (cópia dos dados).
+- **Sobras da renomeação desfeita**, a apagar quando o autor autorizar:
+  `C:\Users\<usuario>\dita` (cópia do projeto) e `%APPDATA%\Dita` (cópia dos dados).
 
 ## E1 — executada e revertida (decisão do usuário)
 
 A renomeação do app para **Dita** chegou a ser feita e verificada por completo — e depois foi
-**desfeita a pedido do Guilherme**: o nome do produto volta a ser **STT Dictation**, por ser
+**desfeita a pedido do autor**: o nome do produto volta a ser **STT Dictation**, por ser
 descritivo e já conhecido.
 
 | | |
@@ -331,7 +331,7 @@ Depois da E3: **E4** (empacotamento automático) e **E5/E6** (instalador e teste
 2. ~~**Interface gráfica**~~ **FEITA na E2**.
 3. ~~**Assistente de primeira execução**~~ **FEITO na E2**.
 4. ~~**Instalador Inno Setup + portátil .zip**~~ **FEITO na E4/E5** (25,7 MB e 35,1 MB).
-5. **Limpeza da v1** (PCGAMER e notebook): **PENDENTE**. A pasta `C:\Users\gui_y\STTDictation` ainda
+5. **Limpeza da v1** (PC principal e notebook): **PENDENTE**. A pasta `C:\Users\<usuario>\STTDictation` ainda
    existe, com a chave da API **em texto puro e em duas cópias** (`groq_key.txt` e
    `originais\groq_key.txt`). Já não sobe com o Windows e não interfere em nada. Ordem segura:
    gerar chave nova no console da Groq → colocar nos dois apps (a janela cifra) → conferir que dita →
@@ -505,9 +505,21 @@ Auditoria feita com o alvo "vai virar público", não "está funcionando".
 | # | achado | risco | opções |
 |---|---|---|---|
 | 1 | e-mail pessoal (o `@outlook.com` do autor) nos commits iniciais | fica público no GitHub para sempre | (a) reescrever o histórico normalizando para o `noreply` — muda todos os SHAs e a tag `v2.3.1` precisa ser refeita; (b) aceitar |
-| 2 | `C:\Users\gui_y\…` e o nome da máquina (`PCGAMER`) nos docs | revela usuário e máquina | README já foi corrigido; nos docs internos só mexendo se você quiser |
+| 2 | `C:\Users\gui_y\…` e o nome da máquina nos docs | revela usuário e máquina | **feito**: docs mascarados para `C:\Users\<usuario>` e "PC principal" |
 | 3 | não existe `LICENSE` | sem licença, o padrão é "todos os direitos reservados" — ninguém pode usar legalmente | MIT (recomendado) ou outra |
-| 4 | nome "Guilherme Yamasaki" no instalador e nos docs | identidade pública — é o autor, provavelmente desejado | manter |
+| 4 | nome "Guilherme Yamasaki" no instalador e nos docs | identidade pública — é o autor, provavelmente desejado | manter / trocar por "o autor" |
+| 5 | **código**: `app.py` e `selftest.py` apontam para `C:\Users\gui_y\STTDictation\groq_key.txt` | vaza o usuário **e** o caminho só funcionava na máquina do autor | trocar por `Path.home() / "STTDictation" / "groq_key.txt"` — exige versão nova (2.3.2) |
+| 6 | mensagens de commit antigas citam `C:\Users\gui_y\…` e "DigiAge" | só sai com rewrite | junto da decisão 1 |
+| 7 | corpos dos releases v2.2.0 (cita "DigiAge") e v2.3.0 ("máquina do Guilherme") | repositório público publica o release também | `gh release edit` — não precisa de rewrite |
+
+**O que já está limpo por construção**
+
+- PNG/ICO sem metadado (nenhum `tEXt`/EXIF embutido — conferido com o Pillow).
+- Nenhum e-mail pessoal no código; o único endereço é o `noreply` do GitHub.
+- Nenhum IP, host interno, telefone ou CPF (o "telefone" que o scanner achou era a data de um backup:
+  `STTDictation-backup-20261017-1322`).
+- Nenhum segredo em 63 arquivos e em **todos** os objetos do `.git`; `key.bin`, `groq_key.txt`,
+  `config.json`, logs e `historico.txt` nunca foram versionados.
 
 **Feito agora (preparação para o repo público)**
 
@@ -520,7 +532,7 @@ Auditoria feita com o alvo "vai virar público", não "está funcionando".
   apareceria como não rastreado. Agora está no `.gitignore` do repositório.
 - **README**: seção *Segurança e privacidade* (para onde vai o áudio, o que fica no disco, área de
   transferência, gancho de teclado, limite do DPAPI, falta de assinatura digital, relato privado);
-  caminho do `venv` sem `C:\Users\gui_y`; contagem de testes corrigida (41 → 108).
+  caminho do `venv` sem `C:\Users\<usuario>`; contagem de testes corrigida (41 → 108).
 
 ## Pendente — front-end bonito com IA (pedido em 04/12/2026)
 

@@ -2,7 +2,7 @@
 
 > Etapa **2 de 4** (documento → plano → código → produção) · versão 0.1 · 17/10/2026
 > Depende de: `01-documentacao.md` (**concluído**, nome definido: **STT Dictation**)
-> Estado: **para revisão do Guilherme**. Nada de código antes do aval.
+> Estado: **para revisão do autor**. Nada de código antes do aval.
 
 ---
 
@@ -44,7 +44,7 @@ Recomendações técnicas que eu assumo salvo objeção (marque se discordar):
 
 | | Hoje | Depois do plano |
 |---|---|---|
-| Projeto | `C:\Users\gui_y\stt-dictation` | **igual** (a renomeação foi desfeita — ver E1) |
+| Projeto | `C:\Users\<usuario>\stt-dictation` | **igual** (a renomeação foi desfeita — ver E1) |
 | Pacote Python | `src/stt/` | **igual** |
 | Dados do usuário | `%APPDATA%\STTDictation\` | **igual** |
 | Instalação (release) | — | `%LOCALAPPDATA%\Programs\STTDictation\` |
@@ -54,7 +54,7 @@ Recomendações técnicas que eu assumo salvo objeção (marque se discordar):
 | Instalador | — | `STTDictation-Setup-2.0.0.exe` |
 | Portátil | — | `STTDictation-portatil-2.0.0.zip` |
 | Repositório | pasta local sem git configurado | repo privado `stt-dictation` no GitHub |
-| v1 (antiga) | `C:\Users\gui_y\STTDictation` | **intocada** — só será apagada quando o Guilherme mandar |
+| v1 (antiga) | `C:\Users\<usuario>\STTDictation` | **intocada** — só será apagada quando o Guilherme mandar |
 
 ### 3.2 Módulos (o que já existe e o que falta)
 
@@ -104,7 +104,7 @@ Isso já está implementado no protótipo; entra na entrega E2 para ser testado.
 ## 4. E1 — Renomeação: executada e revertida (encerrada, nada a fazer)
 
 Esta entrega existia para renomear o app para **Dita**. A renomeação foi feita e verificada por
-completo, e depois **desfeita a pedido do Guilherme** — o nome do produto continua
+completo, e depois **desfeita a pedido do autor** — o nome do produto continua
 **STT Dictation**. A entrega está **encerrada e não entra na ordem de execução**.
 
 O que ela deixou de bom, e que o resto do plano vai usar:
@@ -143,7 +143,7 @@ sem abrir nenhum arquivo manualmente.
 
 ## 6. E3 — Robustez e ajustes que a documentação apontou
 
-- **Testar em jogo com anti-cheat** (o PCGAMER tem Roblox; Kingdom Come não usa anti-cheat
+- **Testar em jogo com anti-cheat** (o PC principal tem Roblox; Kingdom Come não usa anti-cheat
   agressivo) e registrar o resultado como limitação ou como funcionando.
 - **Testar em tela cheia** e garantir que o modo "só copiar" seja a saída documentada.
 - **Mensagens de erro amigáveis**: sem microfone, sem internet, chave recusada, limite de
