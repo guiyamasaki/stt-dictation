@@ -32,8 +32,8 @@ antes delas, o VAD contra crédito de legenda e a cadeia de microfones (2.3.0).
 - **decisão do fallback** depois de ~3 dias de contador (regra na seção *Próximos passos*) — o contador
   está coletando desde 04/12;
 - **E6**: o teste no notebook;
-- **abrir o repositório (público)** — a auditoria está feita (seção *Revisão de segurança*); faltam três
-  decisões suas: e-mail pessoal no histórico, licença e o grau de limpeza dos docs;
+- ~~abrir o repositório (público)~~ — **feito em 04/12/2026**: histórico reescrito, `LICENSE` MIT,
+  auditoria fechada e repositório público (seção *Revisão de segurança*);
 - **botão de verificar a versão** — pedido em 04/12 e ainda **não implementado**: o repo é privado, e o
   app instalado não consegue ler release de repo privado sem token. As opções estão na seção
   *Botão de verificar a versão — a decisão que falta*;
@@ -552,6 +552,17 @@ Auditoria feita com o alvo "vai virar público", não "está funcionando".
   transferência, gancho de teclado, limite do DPAPI, falta de assinatura digital, relato privado);
   caminho do `venv` sem `C:\Users\<usuario>`; contagem de testes corrigida (41 → 108).
 
+**Publicação (04/12/2026)**
+
+- Repositório **público**: https://github.com/guiyamasaki/stt-dictation
+- `LICENSE` MIT já reconhecida pelo GitHub (a API devolve `license.spdx_id = MIT`).
+- **Secret scanning** e **push protection** ligados; **alertas de vulnerabilidade** (Dependabot) ligados.
+- Conferido por fora, **sem token**: `GET /repos/guiyamasaki/stt-dictation/releases/latest` responde
+  **200** e devolve a `v2.3.2`. É exatamente o que o botão de verificar versão precisa.
+- Ressalva honesta: depois de um `force-push` o GitHub pode manter commits antigos acessíveis por SHA
+  por um tempo, até limpar os objetos órfãos. Como o repo era privado até agora, nada do histórico com
+  o e-mail pessoal esteve exposto publicamente.
+
 ## Pendente — front-end bonito com IA (pedido em 04/12/2026)
 
 **Pedido**: levantar o que está sendo recomendado para usar IA na construção/refino de front-end e
@@ -569,21 +580,18 @@ aplicar no app — **depois** de fechar o ponto do repositório público.
   Estatísticas apareceram;
 - critério de aceite: proposta com 2-3 caminhos, custo e risco, aprovada antes de mexer em qualquer tela.
 
-## Botão de verificar a versão — a decisão que falta
+## Botão de verificar a versão — liberado, falta implementar
 
 **O pedido (04/12/2026)**: um botão na janela de configurações que diga se existe versão mais nova no
 GitHub, em vez de descobrir por acaso.
 
-**O problema**: `guiyamasaki/stt-dictation` é **privado**. A API de releases responde 404 para quem não
-tem token, então o app instalado não tem como ler o release. Token embutido no `.exe` está fora de
-questão — qualquer um extrai.
+**O que travava**: o repositório era **privado** — a API de releases respondia 404 para quem não tem
+token, e embutir token no `.exe` está fora de questão (qualquer um extrai). **Não trava mais**: com o
+repo público a API responde 200 sem autenticação (conferido), então a **opção A** é a escolhida — sem
+repositório espelho, sem gist.
 
-| opção | como fica | custo |
-|---|---|---|
-| **A. repo público** | o app lê `api.github.com` direto | o código-fonte fica público (nenhuma chave no histórico — conferido) |
-| **B. repo público separado** (`stt-dictation-releases`) | só `versao.json` + instaladores lá; o código continua privado | mais um repositório para manter |
-| **C. gist público** com `versao.json` | o mais discreto | o instalador não fica hospedado; o botão só avisa |
-
-**Recomendação: B** — o botão lê `versao.json` e manda para o release público, sem expor o código.
-Qualquer uma das três precisa de um ok; depois disso o botão é pequeno (aba *Sistema*, ao lado de
-`STT Dictation — versão 2.3.1`, com `urllib` da biblioteca padrão, sem dependência nova).
+**Como implementar** (aba *Sistema*, ao lado de `STT Dictation — versão 2.3.2`): `urllib.request` da
+biblioteca padrão (sem dependência nova) em
+`https://api.github.com/repos/guiyamasaki/stt-dictation/releases/latest`, com `User-Agent`, timeout de
+~5 s e falha de rede tratada em silêncio. Compara `tag_name` com `__version__` e mostra "você está na
+mais nova" ou "existe a X.Y.Z" com botão para abrir o release.
