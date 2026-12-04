@@ -253,7 +253,8 @@ def resumo(dias: int = 7, agora: datetime | None = None, caminho: Path | None = 
     return r
 
 
-def _minutos(segundos: float) -> str:
+def duracao(segundos: float) -> str:
+    """Duracao em portugues: '45 s', '3 min', '3 min 12 s'."""
     total = round(segundos)
     if total < 60:
         return f"{total} s"
@@ -262,25 +263,36 @@ def _minutos(segundos: float) -> str:
     return f"{total // 60} min {total % 60:02d} s"
 
 
+def _dec(valor: float, casas: int = 1) -> str:
+    """Numero com virgula decimal (o ponto e' do Python, nao do leitor)."""
+    return f"{valor:.{casas}f}".replace(".", ",")
+
+
+def _prazo(n: int, singular: str, plural: str) -> str:
+    """'1 dia' / '2 dias' — sem o '1 dias' que aparecia na aba."""
+    return singular if n == 1 else plural
+
+
 def texto(r: Resumo) -> str:
     """Resumo legivel — a mesma frase no terminal e na aba de estatisticas."""
     linhas = [
-        f"Hoje ({r.agora:%d/%m}): {r.hoje_ditados} ditados · {_minutos(r.hoje_audio_s)} de áudio · "
+        f"Hoje ({r.agora:%d/%m}): {r.hoje_ditados} ditados · {duracao(r.hoje_audio_s)} de áudio · "
         f"{r.hoje_pedidos} de {COTA_PEDIDOS_DIA} pedidos ({r.cota_pct}% da cota)",
         f"Última hora: {r.ultima_hora_pedidos} de {COTA_PEDIDOS_MIN} pedidos · "
-        f"{_minutos(r.ultima_hora_audio_s)} de {_minutos(COTA_AUDIO_HORA_S)} de áudio",
-        f"Média ({r.dias_com_uso} dias com uso): {r.media_ditados_dia:.1f} ditados/dia · "
-        f"{r.media_audio_min_dia:.1f} min/dia · {r.media_audio_s:.1f} s por ditado",
+        f"{duracao(r.ultima_hora_audio_s)} de {duracao(COTA_AUDIO_HORA_S)} de áudio",
+        f"Média ({r.dias_com_uso} {_prazo(r.dias_com_uso, 'dia', 'dias')} com uso): "
+        f"{_dec(r.media_ditados_dia)} ditados/dia · "
+        f"{_dec(r.media_audio_min_dia)} min/dia · {_dec(r.media_audio_s)} s por ditado",
     ]
     if r.pico_dia:
         linhas.append(f"Dia mais pesado: {r.pico_dia} com {r.pico_pedidos} pedidos "
                       f"({round(100 * r.pico_pedidos / COTA_PEDIDOS_DIA)}% da cota) e "
-                      f"{_minutos(r.pico_audio_s)}")
+                      f"{duracao(r.pico_audio_s)}")
     if r.media_ms:
-        linhas.append(f"Tempo médio de resposta: {r.media_ms / 1000:.1f} s"
+        linhas.append(f"Tempo médio de resposta: {_dec(r.media_ms / 1000)} s"
                       + (f" · falhas no período: {r.periodo_erros}" if r.periodo_erros else ""))
     if r.ritmo_por_hora:
-        ritmo = f"Ritmo de hoje: ~{r.ritmo_por_hora:.1f} pedidos por hora"
+        ritmo = f"Ritmo de hoje: ~{_dec(r.ritmo_por_hora)} pedidos por hora"
         if r.horario_estimado:
             ritmo += f" — nesse ritmo o teto de {COTA_PEDIDOS_DIA} chega às {r.horario_estimado}"
         linhas.append(ritmo)

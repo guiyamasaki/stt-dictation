@@ -93,5 +93,23 @@ Ritmo de hoje: ~2,0 pedidos por hora — nesse ritmo o teto de 100 chega às 23:
 - **Fallback quando a cota acaba**: hoje o app avisa e espera a cota voltar. As opções medidas estão em
   `docs/00-STATUS.md` (Gemini Transcribe, Cloudflare Workers AI, plano Developer da Groq). A decisão
   fica para depois de alguns dias de contador na mão.
-- A aba Estatísticas precisa ser conferida **no Windows** (Tk não roda no ambiente onde ela foi
-  escrita); a lógica por trás está coberta pelo autoteste.
+
+---
+
+## Conferência no Windows e os três textos errados (04/12/2026)
+
+A aba foi escrita num ambiente sem Tk: a lógica estava testada, o desenho nunca tinha sido visto. Ao
+abrir a janela de verdade no PC (1920×1080 a 150%), o desenho estava certo — nada truncado, barras
+alinhadas — mas três textos estavam errados, e nenhum teste de soma pegaria isso:
+
+| antes | depois |
+|---|---|
+| `Média (1 dias com uso)` | `Média (1 dia com uso)` |
+| `2.0 ditados/dia · 0.7 min/dia · 0.7 s` | `2,0 ditados/dia · 0,7 min/dia · 0,7 s` |
+| `Áudio hoje: 1 de 120 min` (com 40 s) | `Áudio hoje: 40 s de 120 min` |
+
+- `metricas._minutos()` virou **`metricas.duracao()`** (pública), para a aba e o terminal escreverem a
+  mesma duração; `_dec()` põe a vírgula decimal; `_prazo()` resolve singular/plural.
+- 3 checagens novas no autoteste (**108 no total**, TUDO OK) e `ruff check src tools` limpo.
+- O release **v2.3.1** saiu depois dessa correção: o `Setup` publicado é o mesmo `.exe` que ficou
+  instalado no PC (SHAs na seção *Release v2.3.1* do `00-STATUS.md`).

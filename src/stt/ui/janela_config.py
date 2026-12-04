@@ -289,7 +289,7 @@ class JanelaConfig(tk.Toplevel):
         self.var_audio_dia.set(min(100, r.audio_pct))
         self.lbl_cota.configure(text=f"{r.hoje_pedidos} de {metricas.COTA_PEDIDOS_DIA}")
         self.lbl_audio_dia.configure(
-            text=f"{r.hoje_audio_s / 60:.0f} de {metricas.COTA_AUDIO_DIA_S // 60} min")
+            text=f"{metricas.duracao(r.hoje_audio_s)} de {metricas.duracao(metricas.COTA_AUDIO_DIA_S)}")
 
     def _abrir_metricas(self) -> None:
         """Abre o arquivo de métricas no programa padrão (Bloco de Notas, Excel…)."""

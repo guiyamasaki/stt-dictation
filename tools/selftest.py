@@ -7,6 +7,7 @@ Roda sem microfone e sem clicar em nada:
 from __future__ import annotations
 
 import argparse
+import re
 import subprocess
 import sys
 import tempfile
@@ -389,6 +390,20 @@ def teste_metricas() -> None:
                resumo_txt.splitlines()[0])
         checar("resumo avisa quando o teto chega no ritmo do dia",
                "teto de 100 chega" in resumo_txt or r.horario_estimado == "", r.horario_estimado)
+
+        # 3b) portugues de verdade: virgula decimal, plural e duracao por extenso
+        checar("duracao por extenso",
+               metricas.duracao(45) == "45 s" and metricas.duracao(180) == "3 min"
+               and metricas.duracao(192) == "3 min 12 s",
+               " / ".join(metricas.duracao(s) for s in (45, 180, 192)))
+        checar("resumo usa virgula decimal, nao ponto",
+               "," in resumo_txt and not re.search(r"\d\.\d", resumo_txt),
+               resumo_txt.splitlines()[2])
+        so_um_dia = Path(td) / "um_dia.jsonl"
+        so_um_dia.write_text(linha(agora.replace(hour=11)) + "\n", encoding="utf-8")
+        um_dia_txt = metricas.texto(metricas.resumo(dias=7, agora=agora, caminho=so_um_dia))
+        checar("um dia so vira '1 dia com uso'",
+               "1 dia com uso" in um_dia_txt, um_dia_txt.splitlines()[2])
 
         # 4) cota estourada: 100 pedidos hoje -> some a projecao e o texto diz 100%
         cheio = [*registros, linha(agora.replace(hour=8, minute=30), 5.0, envios=96)]

@@ -29,11 +29,15 @@ antes delas, o VAD contra crédito de legenda e a cadeia de microfones (2.3.0).
 
 **Pendente, em ordem de prioridade:**
 
-- **decisão do fallback** depois de ~3 dias de contador (regra na seção *Próximos passos*);
-- conferir a **aba Estatísticas no Windows** — ela foi escrita num ambiente sem Tk, então o desenho nunca
-  foi visto, só a lógica testada;
+- **decisão do fallback** depois de ~3 dias de contador (regra na seção *Próximos passos*) — o contador
+  está coletando desde 04/12;
 - **E6**: o teste no notebook;
-- **release v2.3.1 no GitHub** (tag + `.exe` + SHA do build).
+- **botão de verificar a versão** — pedido em 04/12 e ainda **não implementado**: o repo é privado, e o
+  app instalado não consegue ler release de repo privado sem token. As opções estão na seção
+  *Botão de verificar a versão — a decisão que falta*.
+
+**Feito em 04/12/2026**: a **aba Estatísticas foi conferida no Windows** (3 defeitos de texto corrigidos —
+seção própria abaixo) e o **release v2.3.1 foi publicado** no GitHub com tag, `Setup` e SHA.
 
 **Como verificar** (no PC, PowerShell):
 
@@ -400,9 +404,40 @@ dia com uso, 100 pedidos = 100%, linha estragada ignorada, e a garantia de que o
 conferida). Ruff limpo nos arquivos tocados; `teste_config` continua passando (26 parâmetros, todos
 documentados).
 
-**Falta**: conferir a aba no Windows (Tk não roda aqui no container) e publicar a versão 2.3.1.
+**Verificado no Windows em 04/12/2026** — a aba foi aberta de verdade, o desenho foi visto e três
+defeitos de texto foram corrigidos: ver a seção *Conferência da aba Estatísticas no Windows* abaixo.
 
-**Falta**: conferir a aba no Windows (Tk não roda aqui no container) e publicar a versão 2.3.1.
+## Conferência da aba Estatísticas no Windows (2.3.1)
+
+**Por quê**: a aba foi escrita num ambiente sem Tk. A lógica estava coberta pelo autoteste, mas o
+desenho nunca tinha sido visto por ninguém — e texto errado não aparece em teste de soma.
+
+**Como foi conferido** (no PC, não no container): um script instancia a `JanelaConfig` real, seleciona a
+aba, mede cada widget e fotografa a janela em DPI real (`SetProcessDpiAwareness(2)`, senão a foto sai
+com a direita cortada por causa da escala).
+
+- Tela de 1920×1080 a **150%** (144 DPI): a janela mede **798×930 px físicos** e cabe na área útil
+  (sobram ~15 px embaixo). Em DPI lógico o `_centralizar` chega a pedir `y = -2` quando a tela reporta
+  720 px de altura, mas o Windows reposiciona o topo — nada fica cortado.
+- Aba Estatísticas: **nada truncado**, as duas barras alinhadas com seus rótulos, o resumo completo e o
+  texto de ajuda quebrando linha como esperado.
+
+**Três defeitos de texto que só apareciam olhando** (corrigidos):
+
+| antes | depois | onde |
+|---|---|---|
+| `Média (1 dias com uso)` | `Média (1 dia com uso)` | `metricas.texto()` — `_prazo()` |
+| `2.0 ditados/dia · 0.7 min/dia · 0.7 s` | `2,0 ditados/dia · 0,7 min/dia · 0,7 s` | `metricas.texto()` — `_dec()` |
+| `Áudio hoje: 1 de 120 min` (com 40 s) | `Áudio hoje: 40 s de 120 min` | aba Estatísticas |
+
+- `metricas._minutos()` virou **`metricas.duracao()`** (pública) para a aba e o terminal escreverem a
+  mesma duração; `_dec()` põe a vírgula decimal; `_prazo()` resolve singular/plural.
+- **Verificado**: 3 checagens novas no autoteste (duração por extenso, vírgula decimal, "1 dia com uso"),
+  **108 no total**, terminando em TUDO OK; `ruff check src tools` limpo.
+
+**Ressalva honesta**: o desenho foi conferido numa tela e num tema. A sobra de espaço no fim da aba (a
+altura da janela é ditada pela aba *Ditado*) e o contraste do texto de ajuda continuam como estavam —
+não mexi em estilo para não abrir frente nova.
 
 ## Próximos passos — o que falta decidir sobre o fallback
 
@@ -425,3 +460,37 @@ Levantamento feito em 04/12/2026, com os preços e limites conferidos nas fontes
 
 A cadeia de provedores (com a chave no Cofre e escolha automática quando a cota estoura) **não foi
 implementada** — fica para depois dessa medição.
+
+## Release v2.3.1 (04/12/2026)
+
+Publicado no GitHub com tag `v2.3.1`, as notas desta versão (`docs/notas-versao-2.3.1.md`) e os
+artefatos do build:
+
+| artefato | tamanho | SHA256 |
+|---|---|---|
+| `STT-Dictation-Setup-2.3.1.exe` | 27,2 MB | `d3e01591a4964c4fb96f4bf880ac8ba900b393e2675d952a4e28b0c610f85054` |
+| `STT-Dictation-portatil-2.3.1.zip` | 37,2 MB | `7614b0f38aad65421ce3eb0c9ff82c9177ebfec2bcb3b9e04472c810fdcea5ab` |
+| `dist\STTDictation\STTDictation.exe` | 83 MB (pasta) | `670f9a36e3e6f6fff6fc900be7e172c7a9333a5e16eb351bebe142edd232f96b` |
+
+O `.exe` não é gerado fora do Windows (PyInstaller não cross-compila): a build sai sempre desta
+máquina. Depois da build o instalador local foi rodado **de novo**, então o que roda no PC é byte a
+byte o que está no release.
+
+## Botão de verificar a versão — a decisão que falta
+
+**O pedido (04/12/2026)**: um botão na janela de configurações que diga se existe versão mais nova no
+GitHub, em vez de descobrir por acaso.
+
+**O problema**: `guiyamasaki/stt-dictation` é **privado**. A API de releases responde 404 para quem não
+tem token, então o app instalado não tem como ler o release. Token embutido no `.exe` está fora de
+questão — qualquer um extrai.
+
+| opção | como fica | custo |
+|---|---|---|
+| **A. repo público** | o app lê `api.github.com` direto | o código-fonte fica público (nenhuma chave no histórico — conferido) |
+| **B. repo público separado** (`stt-dictation-releases`) | só `versao.json` + instaladores lá; o código continua privado | mais um repositório para manter |
+| **C. gist público** com `versao.json` | o mais discreto | o instalador não fica hospedado; o botão só avisa |
+
+**Recomendação: B** — o botão lê `versao.json` e manda para o release público, sem expor o código.
+Qualquer uma das três precisa de um ok; depois disso o botão é pequeno (aba *Sistema*, ao lado de
+`STT Dictation — versão 2.3.1`, com `urllib` da biblioteca padrão, sem dependência nova).
