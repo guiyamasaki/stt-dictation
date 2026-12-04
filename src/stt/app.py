@@ -22,6 +22,7 @@ from . import (
     hotkeys,
     inject,
     logging_setup,
+    metricas,
     paths,
     secrets_store,
     single_instance,
@@ -219,14 +220,20 @@ class App:
                 duracao = len(pcm) / audio.SR
 
             self.bandeja.estado("processando", f"{duracao:.1f}s de áudio")
+            # contador de uso: quantos pedidos e quantos segundos de audio saíram
+            coletor = metricas.Coletor()
             try:
-                texto = transcribe.transcrever(pcm, self.cfg, self.chave, self._cancelar)
+                texto = transcribe.transcrever(pcm, self.cfg, self.chave, self._cancelar,
+                                               ao_enviar=coletor.enviado)
             except Exception as e:
                 log.exception("falha na transcricao")
+                resultado = "cota" if isinstance(e, transcribe.CotaEsgotada) else "erro"
+                self._registrar_uso(coletor, duracao, resultado)
                 explicacao = transcribe.explicar_erro(e)
                 self.bandeja.estado("erro", explicacao)
                 self.bandeja.notificar(explicacao)
                 return
+            self._registrar_uso(coletor, duracao, "ok")
 
             # Rede de seguranca do VAD: o que escapou de credito de legenda sai aqui.
             if self.cfg.filtrar_artefatos:
@@ -265,6 +272,16 @@ class App:
             with self._trava:
                 self._estado = IDLE
             threading.Timer(2.5, lambda: self.bandeja.estado("pronto")).start()
+
+    def _registrar_uso(self, coletor: metricas.Coletor, duracao: float, resultado: str) -> None:
+        """Grava o uso do ditado (so numeros) para a aba de estatisticas.
+
+        Nunca atrapalha o ditado: se a gravacao falhar, o texto ja foi colado do
+        mesmo jeito — `metricas.registrar` engole o erro e so avisa no log.
+        """
+        if not self.cfg.salvar_metricas:
+            return
+        metricas.registrar(coletor, duracao, resultado, self.cfg.model)
 
     # ── acoes do menu ────────────────────────────────────────────────────
     def abrir_config(self) -> None:

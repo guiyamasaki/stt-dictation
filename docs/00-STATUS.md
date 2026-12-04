@@ -326,5 +326,40 @@ resolve: a cota só volta à meia-noite UTC. O usuário ficava sem ditado e sem 
 **Verificado** com 10 checagens novas no `tools/selftest.py` (`teste_cota_groq`), incluindo o caminho
 real de `transcrever()` com cliente falso: **1 tentativa, não 4**. Ruff limpo nos dois arquivos.
 
+## Contador de uso e aba Estatísticas (mesma branch `fix/cota-diaria-groq`)
+
+**Por quê**: com o teto novo (100 pedidos/dia), "estou perto da cota?" deixou de ser curiosidade e
+virou operação. E não dava para responder: o app não guardava nada do uso — e nem podia guardar o que
+foi falado, por privacidade.
+
+**O que foi feito** (`src/stt/metricas.py`):
+
+- Uma linha por ditado **que chegou a sair para a API** em `metricas.jsonl`, com
+  `t`, `audio_s`, `envios`, `ms`, `modelo`, `resultado`. **Nenhum texto, nenhum áudio.**
+  Áudio sem fala (guard de silêncio / VAD) não é enviado e por isso não é contado.
+- `envios` conta **cada pedido de verdade**, inclusive as novas tentativas depois de 429/rede — é o
+  número que consome a cota, e ele pode ser maior que o número de ditados (`ao_enviar` no `transcrever`).
+- `resumo()` soma: hoje (ditados, pedidos, áudio, % da cota), última hora (contra 10 pedidos e 30 min),
+  média por dia **com uso**, dia mais pesado, duração e latência médias, e o ritmo de hoje com a hora
+  estimada em que o teto de 100 chegaria.
+- Leitura tolerante: linha estragada é ignorada (só log de debug), arquivo acima de 2 MB é podado para
+  os últimos 180 dias. Medir nunca pode atrapalhar ditar.
+- Privacidade preservada: o padrão continua sem guardar texto; o contador é ligado por padrão
+  (`salvar_metricas`) porque não guarda conteúdo — e pode ser desligado na aba.
+
+**Na interface**: 5ª aba **Estatísticas** com o resumo, duas barras (pedidos e áudio de hoje contra o
+teto), o botão "Atualizar", "Abrir métricas" e o interruptor do contador.
+
+**No terminal** (sem abrir a janela): `python tools/metricas.py`, `--dias 30`, `--json` para planilha.
+
+**Verificado**: 19 checagens novas em `tools/selftest.py` (`teste_metricas`), rodadas aqui com arquivo
+sintético — soma do dia, nova tentativa virando 2 pedidos, janela de 7 dias, cota em %, pico, média por
+dia com uso, 100 pedidos = 100%, linha estragada ignorada, e a garantia de que o registro tem **só** os
+6 campos numéricos. `tools/metricas.py` rodado de verdade contra um arquivo de 267 ditados (saída
+conferida). Ruff limpo nos arquivos tocados; `teste_config` continua passando (26 parâmetros, todos
+documentados).
+
+**Falta**: conferir a aba no Windows (Tk não roda aqui no container) e publicar a versão 2.3.1.
+
 **O que ainda não existe** (decisão pendente): fallback para quando a cota acaba — modelo local
 (faster-whisper) ou outro provedor. Opções e custos medidos no comentário do Discord de 04/12.

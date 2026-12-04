@@ -138,6 +138,14 @@ class Config:
         "Guarda o texto de cada ditado em historico.txt (na pasta de dados). Desligado por padrão por privacidade.",
         "true · false",
     )
+    salvar_metricas: bool = _campo(
+        True,
+        "Conta o uso em metricas.jsonl (na pasta de dados): data, segundos de áudio, número de "
+        "pedidos e tempo de resposta de cada ditado. **Não guarda o que você falou** — é o que "
+        "mostra na aba Estatísticas o quanto da cota da Groq (100 ditados e 2 h de áudio por dia) "
+        "já foi usado.",
+        "true · false",
+    )
     theme: str = _campo(
         "auto",
         "Aparência do app. No automático ele segue o tema do Windows — se o sistema está escuro, "

@@ -10,12 +10,13 @@ com `after()`.
 from __future__ import annotations
 
 import logging
+import os
 import threading
 import tkinter as tk
 import webbrowser
 from tkinter import messagebox, scrolledtext, ttk
 
-from .. import __version__, audio, config_doc, paths, secrets_store
+from .. import __version__, audio, config_doc, metricas, paths, secrets_store
 from .. import config as cfg_mod
 from . import estilo
 
@@ -84,6 +85,7 @@ class JanelaConfig(tk.Toplevel):
         self._aba_ditado()
         self._aba_audio()
         self._aba_chave()
+        self._aba_estatisticas()
         self._aba_sistema()
 
         rodape = ttk.Frame(self, padding=(12, 10))
@@ -239,7 +241,69 @@ class JanelaConfig(tk.Toplevel):
         ttk.Label(aba, text=passos, justify="left").pack(anchor="w", pady=(4, 8))
         ttk.Button(aba, text="Abrir console.groq.com", command=lambda: webbrowser.open(URL_CHAVES)).pack(anchor="w")
 
-    # ── aba 4: sistema ───────────────────────────────────────────────────
+    # ── aba 4: estatisticas ──────────────────────────────────────────────
+    def _aba_estatisticas(self) -> None:
+        aba = ttk.Frame(self.abas, padding=14)
+        self.abas.add(aba, text="  Estatísticas  ")
+
+        self.lbl_uso = ttk.Label(aba, text="", justify="left")
+        self.lbl_uso.pack(anchor="w", pady=(0, 10))
+
+        self.var_cota = tk.IntVar(value=0)
+        self.var_audio_dia = tk.IntVar(value=0)
+        linha = self._linha(aba, "Pedidos hoje")
+        ttk.Progressbar(linha, maximum=100, variable=self.var_cota, length=240).pack(side="left")
+        self.lbl_cota = ttk.Label(linha, text="")
+        self.lbl_cota.pack(side="left", padx=8)
+        linha = self._linha(aba, "Áudio hoje")
+        ttk.Progressbar(linha, maximum=100, variable=self.var_audio_dia, length=240).pack(side="left")
+        self.lbl_audio_dia = ttk.Label(linha, text="")
+        self.lbl_audio_dia.pack(side="left", padx=8)
+
+        ttk.Separator(aba).pack(fill="x", pady=10)
+        self.var_metricas = tk.BooleanVar()
+        ttk.Checkbutton(aba, text="Contar o uso dos ditados",
+                        variable=self.var_metricas).pack(anchor="w")
+        self._ajuda(aba, "Guarda só números: data, duração do áudio, número de pedidos e tempo de "
+                         "resposta. O que você fala nunca vai para esse arquivo. É o que mostra o "
+                         "quanto da cota gratuita da Groq (100 pedidos e 2 h de áudio por dia) já foi "
+                         "usado. Sem isso, não dá para saber se você está perto do limite.")
+
+        linha = ttk.Frame(aba)
+        linha.pack(fill="x", pady=(8, 0))
+        ttk.Button(linha, text="Atualizar", command=self.atualizar_estatisticas).pack(side="left")
+        ttk.Button(linha, text="Abrir métricas", command=self._abrir_metricas).pack(side="left", padx=8)
+
+        self.atualizar_estatisticas()
+
+    def atualizar_estatisticas(self) -> None:
+        """Le o contador e mostra. Nunca deixa a janela cair por causa da leitura."""
+        try:
+            r = metricas.resumo()
+        except Exception:
+            log.exception("falha lendo as metricas")
+            self.lbl_uso.configure(text="Ainda não consegui ler as métricas.")
+            return
+        self.lbl_uso.configure(text=metricas.texto(r))
+        self.var_cota.set(min(100, r.cota_pct))
+        self.var_audio_dia.set(min(100, r.audio_pct))
+        self.lbl_cota.configure(text=f"{r.hoje_pedidos} de {metricas.COTA_PEDIDOS_DIA}")
+        self.lbl_audio_dia.configure(
+            text=f"{r.hoje_audio_s / 60:.0f} de {metricas.COTA_AUDIO_DIA_S // 60} min")
+
+    def _abrir_metricas(self) -> None:
+        """Abre o arquivo de métricas no programa padrão (Bloco de Notas, Excel…)."""
+        caminho = metricas.arquivo()
+        if not caminho.exists():
+            messagebox.showinfo("Métricas", "Ainda não há nenhum ditado contado.")
+            return
+        try:
+            os.startfile(caminho)
+        except Exception:
+            log.exception("nao consegui abrir o arquivo de metricas")
+            messagebox.showinfo("Métricas", f"Arquivo: {caminho}")
+
+    # ── aba 5: sistema ───────────────────────────────────────────────────
     def _aba_sistema(self) -> None:
         aba = ttk.Frame(self.abas, padding=14)
         self.abas.add(aba, text="  Sistema  ")
@@ -297,6 +361,7 @@ class JanelaConfig(tk.Toplevel):
         self.var_chave.set(secrets_store.mascarar(secrets_store.ler_chave()))
         self.var_autostart.set(c.start_with_windows)
         self.var_historico.set(c.save_history)
+        self.var_metricas.set(c.salvar_metricas)
         self.var_tema.set(next((k for k, v in TEMAS.items() if v == c.theme),
                                "Automático (segue o Windows)"))
 
@@ -333,6 +398,7 @@ class JanelaConfig(tk.Toplevel):
             theme=TEMAS.get(self.var_tema.get(), "auto"),
             start_with_windows=bool(self.var_autostart.get()),
             save_history=bool(self.var_historico.get()),
+            salvar_metricas=bool(self.var_metricas.get()),
         )
 
     # ── acoes ────────────────────────────────────────────────────────────

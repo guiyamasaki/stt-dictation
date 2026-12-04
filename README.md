@@ -97,6 +97,7 @@ powershell -ExecutionPolicy Bypass -File tools\reiniciar.ps1 -AbrirConfig
 | Chave da Groq | `%APPDATA%\STTDictation\key.bin` — **cifrada pelo Windows (DPAPI)**, nunca em texto puro |
 | Log | `%APPDATA%\STTDictation\stt.log` (rotativo). **Não guarda o que você dita** |
 | Histórico | `%APPDATA%\STTDictation\historico.txt` — só existe se você ligar a opção |
+| Métricas de uso | `%APPDATA%\STTDictation\metricas.jsonl` — **só números**: data, duração, pedidos, tempo de resposta |
 
 A chave é amarrada ao seu usuário do Windows: nem outro usuário da mesma máquina consegue lê-la.
 
@@ -110,6 +111,7 @@ src/stt/
   audio.py          microfone, stream "quente", pre-roll, bipe proprio, cadeia de reserva
   vad.py            detecta fala e corta o silencio das pontas (evita alucinacao)
   transcribe.py     Groq/Whisper com repeticao, backoff e cancelamento
+  metricas.py       contador de uso (pedidos, audio, tempo) para a aba Estatisticas
   inject.py         colar / colar+Enter / so copiar
   hotkeys.py        gancho global de teclado (com pausa e troca de tecla)
   tray.py           icone da bandeja, estados e menu

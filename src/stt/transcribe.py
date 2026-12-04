@@ -6,6 +6,7 @@ import logging
 import re
 import threading
 import wave
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
 import numpy as np
@@ -156,8 +157,14 @@ def transcrever(
     chave: str,
     cancelar: threading.Event | None = None,
     sr: int = SR,
+    ao_enviar: Callable[[], None] | None = None,
 ) -> str:
-    """Devolve o texto transcrito. Levanta a ultima excecao se todas falharem."""
+    """Devolve o texto transcrito. Levanta a ultima excecao se todas falharem.
+
+    `ao_enviar` e' chamado a cada pedido que sai de verdade (as novas tentativas
+    contam como pedido na cota da Groq) — e' assim que o contador de uso sabe
+    quantos pedidos foram gastos num ditado.
+    """
     wav = para_wav(pcm, sr)
     client = _cliente(chave)
     parametros = {
@@ -178,6 +185,8 @@ def transcrever(
         try:
             log.info("enviando %.1fs de audio (tentativa %d, modelo %s)",
                      len(pcm) / sr, tentativa, cfg.model)
+            if ao_enviar is not None:
+                ao_enviar()
             resultado = client.audio.transcriptions.create(**parametros)
             texto = resultado if isinstance(resultado, str) else str(getattr(resultado, "text", resultado))
             return texto.strip()

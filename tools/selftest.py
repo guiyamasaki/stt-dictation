@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from datetime import datetime, timedelta
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
@@ -23,6 +24,7 @@ from stt import (  # noqa: E402
     config_doc,
     history,
     hotkeys,
+    metricas,
     paths,
     secrets_store,
     single_instance,
@@ -318,6 +320,89 @@ def teste_cota_groq() -> None:
         transcribe._cliente = original
 
 
+def teste_metricas() -> None:
+    """Contador de uso: soma por dia, cota da Groq e — o mais importante — nenhum texto."""
+    print("\n== contador de uso (aba Estatísticas)")
+    import json
+
+    with tempfile.TemporaryDirectory() as td:
+        caminho = Path(td) / "metricas.jsonl"
+
+        # 1) registrar() grava so numeros, e nada de audio/fala
+        coletor = metricas.Coletor()
+        coletor.enviado()
+        metricas.registrar(coletor, 12.5, "ok", "whisper-large-v3-turbo", caminho)
+        linhas = caminho.read_text(encoding="utf-8").splitlines()
+        checar("um ditado vira uma linha", len(linhas) == 1)
+        campos = set(json.loads(linhas[0]))
+        checar("registro guarda so numeros, nunca o texto",
+               campos == {"t", "audio_s", "envios", "ms", "modelo", "resultado"},
+               f"campos={sorted(campos)}")
+
+        # 2) audio sem fala (nenhum envio) nao entra na conta
+        vazio = metricas.Coletor()
+        metricas.registrar(vazio, 3.0, "ok", "turbo", Path(td) / "sem_fala.jsonl")
+        checar("audio nao enviado nao conta",
+               not (Path(td) / "sem_fala.jsonl").exists())
+
+        # 3) agregacao, com um arquivo montado a mao
+        agora = datetime.now().replace(hour=15, minute=0, second=0, microsecond=0)
+
+        def linha(quando, audio_s=12.0, envios=1, ms=1500, resultado="ok"):
+            return json.dumps({"t": quando.strftime("%Y-%m-%dT%H:%M:%S"), "audio_s": audio_s,
+                               "envios": envios, "ms": ms, "modelo": "turbo",
+                               "resultado": resultado})
+
+        registros = [
+            linha(agora.replace(hour=9, minute=0), 12.0),
+            linha(agora.replace(hour=9, minute=5), 10.0),
+            # 14:50 com uma nova tentativa: 2 pedidos, dentro da ultima hora
+            linha(agora.replace(hour=14, minute=50), 8.0, envios=2, resultado="erro"),
+        ]
+        ontem = agora - timedelta(days=1)
+        for i in range(5):
+            registros.append(linha(ontem.replace(hour=10 + i, minute=0), 6.0))
+        registros.append(linha(agora - timedelta(days=10), 30.0))
+        caminho.write_text("\n".join(registros) + "\n", encoding="utf-8")
+
+        r = metricas.resumo(dias=7, agora=agora, caminho=caminho)
+        checar("conta os ditados de hoje", r.hoje_ditados == 3, f"{r.hoje_ditados}")
+        checar("nova tentativa conta como outro pedido", r.hoje_pedidos == 4, f"{r.hoje_pedidos}")
+        checar("soma o audio do dia", abs(r.hoje_audio_s - 30.0) < 0.01, f"{r.hoje_audio_s}s")
+        checar("conta as falhas", r.hoje_erros == 1, f"{r.hoje_erros}")
+        checar("ultima hora so pega o que esta dentro dela",
+               r.ultima_hora_pedidos == 2, f"{r.ultima_hora_pedidos}")
+        checar("janela de 7 dias ignora o ditado antigo",
+               r.periodo_ditados == 8, f"{r.periodo_ditados}")
+        checar("cota de hoje em porcentagem", r.cota_pct == 4, f"{r.cota_pct}%")
+        checar("audio de hoje em porcentagem", r.audio_pct == 0, f"{r.audio_pct}%")
+        checar("media divide pelos dias com uso",
+               r.dias_com_uso == 2 and abs(r.media_ditados_dia - 4.0) < 0.01,
+               f"{r.dias_com_uso} dias, {r.media_ditados_dia}/dia")
+        checar("pico acha o dia mais pesado", r.pico_pedidos == 5, f"{r.pico_dia}: {r.pico_pedidos}")
+        checar("duracao media por ditado", abs(r.media_audio_s - 7.5) < 0.01, f"{r.media_audio_s}s")
+        checar("ritmo do dia sai do uso de hoje", r.ritmo_por_hora > 0, f"{r.ritmo_por_hora}/h")
+
+        resumo_txt = metricas.texto(r)
+        checar("resumo mostra a cota de 100 e o dia mais pesado",
+               "de 100 pedidos" in resumo_txt and "Dia mais pesado" in resumo_txt,
+               resumo_txt.splitlines()[0])
+        checar("resumo avisa quando o teto chega no ritmo do dia",
+               "teto de 100 chega" in resumo_txt or r.horario_estimado == "", r.horario_estimado)
+
+        # 4) cota estourada: 100 pedidos hoje -> some a projecao e o texto diz 100%
+        cheio = [*registros, linha(agora.replace(hour=8, minute=30), 5.0, envios=96)]
+        caminho.write_text("\n".join(cheio) + "\n", encoding="utf-8")
+        r = metricas.resumo(dias=7, agora=agora, caminho=caminho)
+        checar("100 pedidos = 100% da cota", r.cota_pct == 100, f"{r.cota_pct}%")
+        checar("cota cheia nao projeta horario", r.horario_estimado == "", r.horario_estimado)
+
+        # 5) linha estragada nao derruba a leitura
+        caminho.write_text("\n".join(cheio) + "\n{isso nao e json\n", encoding="utf-8")
+        r = metricas.resumo(dias=7, agora=agora, caminho=caminho)
+        checar("linha estragada e' ignorada", r.hoje_ditados == 4, f"{r.hoje_ditados}")
+
+
 def teste_fallback_microfone() -> None:
     """Headset desligado: a cadeia tem que cair para o microfone do notebook."""
     print("\n== cadeia de microfones (headset desligado)")
@@ -468,6 +553,7 @@ def main() -> int:
     teste_vad()
     teste_artefatos()
     teste_cota_groq()
+    teste_metricas()
     teste_fallback_microfone()
     teste_cofre()
     teste_chave_instalada()
