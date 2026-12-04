@@ -43,6 +43,10 @@ O programa ocupa ~87 MB em 1075 arquivos, dentro da pasta do usuário.
 Rode o instalador da versão nova **por cima**: ele atualiza no lugar, sem duplicar nada e sem mexer na
 sua configuração nem na sua chave.
 
+Para saber se existe versão nova sem abrir o GitHub: aba **Sistema** → **Verificar atualizações**. Ele
+consulta o último release e responde "você está na mais nova" ou aponta a versão nova com o link. Não
+baixa nem instala nada sozinho.
+
 ### Versão portátil (sem instalar)
 
 Baixe o `.zip` em vez do instalador, extraia numa pasta e rode o `STTDictation.exe`. Com o arquivo
@@ -74,7 +78,7 @@ Detalhes e o cuidado com palavras que também existem em português normal: veja
 python -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 
-# testes automaticos (108 checagens, sem microfone)
+# testes automaticos (122 checagens, sem microfone)
 .venv\Scripts\python.exe tools\selftest.py
 # com teste de transcricao real:
 .venv\Scripts\python.exe tools\selftest.py --wav amostra.wav

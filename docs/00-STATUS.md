@@ -8,11 +8,11 @@
 | 1 | **Documento** | ✅ **concluído** | Está escrito o que o app é, o que faz, o que não faz, e as decisões com o porquê. Nome mantido: **STT Dictation** |
 | 2 | **Plano** | ✅ **concluído e executado** | Estava escrito como se executa: arquitetura, etapas, riscos, testes e critérios de aceite. Executado até o fim |
 | 3 | **Código** | ✅ **concluída** — E1 revertida · E2, E3, E4, E5, E7 e E8 concluídas | Implementado e testado no ambiente de desenvolvimento |
-| 4 | **Produção** | ✅ **concluída** — versão **2.3.2** buildada e instalada no PC (04/12/2026) | `.exe`, instalador, pacote portátil, Releases e aviso sobre a v1. Falta só a E6: o teste no notebook |
+| 4 | **Produção** | ✅ **concluída** — versão **2.4.0** buildada e instalada no PC (04/12/2026) | `.exe`, instalador, pacote portátil, Releases e aviso sobre a v1. Falta só a E6: o teste no notebook |
 
 ## Por onde começar (quem pega o trabalho agora)
 
-**Estado**: `main` = **2.3.2**, buildada e instalada no PC principal em 04/12/2026, e `origin/main` igual ao
+**Estado**: `main` = **2.4.0**, buildada e instalada no PC principal em 04/12/2026, e `origin/main` igual ao
 local — não há nada pendente de commit.
 
 **As três últimas mudanças** (cada uma com seção própria mais abaixo): a cota nova da Groq
@@ -22,7 +22,7 @@ antes delas, o VAD contra crédito de legenda e a cadeia de microfones (2.3.0).
 **Ordem de leitura para continuar:**
 
 1. este arquivo, até a seção **Próximos passos** (no fim) — é lá que está a decisão em aberto;
-2. `docs/notas-versao-2.3.2.md` (correção do caminho da v1) e `docs/notas-versao-2.3.1.md`;
+2. `docs/notas-versao-2.4.0.md` (botão de versão), `docs/notas-versao-2.3.2.md` e `2.3.1`;
 3. `src/stt/transcribe.py`: `CotaEsgotada`, `_cota_esgotada()`, e o parâmetro `ao_enviar` do `transcrever()`;
 4. `src/stt/metricas.py`: `registrar()`, `resumo()`, `texto()`;
 5. `docs/02-plano.md` — arquitetura original, se precisar do desenho geral.
@@ -34,9 +34,7 @@ antes delas, o VAD contra crédito de legenda e a cadeia de microfones (2.3.0).
 - **E6**: o teste no notebook;
 - ~~abrir o repositório (público)~~ — **feito em 04/12/2026**: histórico reescrito, `LICENSE` MIT,
   auditoria fechada e repositório público (seção *Revisão de segurança*);
-- **botão de verificar a versão** — pedido em 04/12 e ainda **não implementado**: o repo é privado, e o
-  app instalado não consegue ler release de repo privado sem token. As opções estão na seção
-  *Botão de verificar a versão — a decisão que falta*;
+- ~~botão de verificar a versão~~ — **feito na 2.4.0** (aba *Sistema*, `atualizacao.py`);
 - **front-end bonito com IA** — pesquisa do que está sendo recomendado e aplicação no app, **depois** do
   ponto do repositório público (seção *Pendente — front-end bonito com IA*).
 
@@ -71,7 +69,7 @@ chegar, o código é ajustado ao plano, e só então vem a produção.
 
 ## O que já existe hoje (no PC principal)
 
-**Desde 04/12/2026:** a versão **instalada 2.3.2** é a que roda — em
+**Desde 04/12/2026:** a versão **instalada 2.4.0** é a que roda — em
 `%LOCALAPPDATA%\Programs\STTDictation`, com atalhos na Área de Trabalho e no menu Iniciar, e
 autostart ligado apontando para o executável instalado. O projeto em `C:\Users\<usuario>\stt-dictation`
 continua sendo o ambiente de **desenvolvimento** (é de lá que saem as próximas versões).
@@ -498,6 +496,17 @@ perfil de qualquer usuário, e o nome de usuário sai do código-fonte. Detalhes
 Nesta mesma leva entraram: `LICENSE` (MIT), `.gitignore` reescrito, seção de segurança no README e o
 histórico reescrito (uma identidade só, sem e-mail pessoal).
 
+## Release v2.4.0 (04/12/2026)
+
+| artefato | tamanho | SHA256 |
+|---|---|---|
+| `STT-Dictation-Setup-2.4.0.exe` | 27,2 MB | `1a8a86ba35127689ef33e3513423c60005275500d26a65b46b7e7295f256f472` |
+| `STT-Dictation-portatil-2.4.0.zip` | 37,2 MB | `9bcfe7fcceecd7a2bd1339c12073a34a501114b1146e8b5312ed54f102459203` |
+| `dist\STTDictation\STTDictation.exe` | 83 MB (pasta) | `6b96fc33b46dc9c9f7b4c51e0357c398fde0f44433077cefce360dfdbeb626d4` |
+
+Mudança visível: botão **Verificar atualizações** na aba *Sistema* (detalhes em
+`docs/notas-versao-2.4.0.md`). Instalado e conferido: o `.exe` que roda no PC é o mesmo do release.
+
 ## Revisão de segurança antes de abrir o repositório (04/12/2026)
 
 Auditoria feita com o alvo "vai virar público", não "está funcionando".
@@ -580,18 +589,28 @@ aplicar no app — **depois** de fechar o ponto do repositório público.
   Estatísticas apareceram;
 - critério de aceite: proposta com 2-3 caminhos, custo e risco, aprovada antes de mexer em qualquer tela.
 
-## Botão de verificar a versão — liberado, falta implementar
+## Botão de verificar a versão (2.4.0)
 
-**O pedido (04/12/2026)**: um botão na janela de configurações que diga se existe versão mais nova no
-GitHub, em vez de descobrir por acaso.
+**O pedido (04/12/2026)**: um botão que diga se existe versão mais nova no GitHub, sem depender de
+lembrar de abrir o site.
 
-**O que travava**: o repositório era **privado** — a API de releases respondia 404 para quem não tem
-token, e embutir token no `.exe` está fora de questão (qualquer um extrai). **Não trava mais**: com o
-repo público a API responde 200 sem autenticação (conferido), então a **opção A** é a escolhida — sem
-repositório espelho, sem gist.
+**O que travava**: o repositório era privado — a API de releases respondia 404 sem token, e embutir
+token no `.exe` está fora de questão. Com o repo público, a API responde **200 sem autenticação**
+(conferido), então a **opção A** foi a escolhida: sem repositório espelho, sem gist.
 
-**Como implementar** (aba *Sistema*, ao lado de `STT Dictation — versão 2.3.2`): `urllib.request` da
-biblioteca padrão (sem dependência nova) em
-`https://api.github.com/repos/guiyamasaki/stt-dictation/releases/latest`, com `User-Agent`, timeout de
-~5 s e falha de rede tratada em silêncio. Compara `tag_name` com `__version__` e mostra "você está na
-mais nova" ou "existe a X.Y.Z" com botão para abrir o release.
+**O que existe agora** (`src/stt/atualizacao.py` + aba *Sistema*): botão **Verificar atualizações** ao
+lado de `STT Dictation — versão X.Y.Z`, com três respostas — na mais nova (verde), existe nova (laranja
++ botão **Abrir página do release**) e não deu para checar (cinza, sem drama).
+
+**Decisões**: `urllib` da stdlib (instalador não engorda); **nunca baixa nem instala** nada (só informa
+e abre o release — atualização silenciosa num `.exe` sem assinatura seria a pior ideia); falha de rede
+nunca aparece como erro no ditado; comparação **numérica** (2.10 > 2.9); tag com sufixo conta como a
+versão base.
+
+**O defeito que o teste na tela pegou**: a primeira versão chamava `self.after(0, …)` de dentro da
+thread da rede — a janela ficava **presa em "Consultando o GitHub…"** com o resultado já na mão. Tk não
+é thread-safe: agora a thread só guarda a resposta e a interface faz o poll (150 ms, teto de ~10 s).
+
+**Verificado**: 14 checagens novas no autoteste (**122 no total**, TUDO OK) e `ruff` limpo; as duas
+telas (na mais nova / versão nova) fotografadas com Tk de verdade no Windows.
+

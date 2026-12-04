@@ -16,7 +16,7 @@ import tkinter as tk
 import webbrowser
 from tkinter import messagebox, scrolledtext, ttk
 
-from .. import __version__, audio, config_doc, metricas, paths, secrets_store
+from .. import __version__, atualizacao, audio, config_doc, metricas, paths, secrets_store
 from .. import config as cfg_mod
 from . import estilo
 
@@ -24,6 +24,8 @@ log = logging.getLogger(__name__)
 
 URL_CHAVES = "https://console.groq.com/keys"
 PADRAO_MIC = "(padrão do Windows)"
+# ~10 s de poll (150 ms por passo) esperando a resposta do GitHub antes de desistir.
+_TENTATIVAS_VERSAO = 67
 
 IDIOMAS = {
     "Português (Brasil)": "pt",
@@ -334,8 +336,71 @@ class JanelaConfig(tk.Toplevel):
         ttk.Button(linha, text="Guia técnico dos parâmetros",
                    command=self.mostrar_guia).pack(side="left", padx=8)
 
-        ttk.Label(aba, text=f"STT Dictation — versão {__version__}",
-                  foreground=estilo.CINZA).pack(anchor="w", pady=(16, 0))
+        ttk.Separator(aba).pack(fill="x", pady=10)
+        linha = ttk.Frame(aba)
+        linha.pack(fill="x")
+        ttk.Label(linha, text=f"STT Dictation — versão {__version__}",
+                  foreground=estilo.CINZA).pack(side="left")
+        self.btn_versao = ttk.Button(linha, text="Verificar atualizações",
+                                     command=self.verificar_versao)
+        self.btn_versao.pack(side="left", padx=10)
+
+        self.lbl_versao = ttk.Label(aba, text="", foreground=estilo.CINZA, wraplength=520,
+                                    justify="left")
+        self.lbl_versao.pack(anchor="w", pady=(4, 0))
+        self._url_release = atualizacao.URL_RELEASES
+        self.btn_abrir_release = ttk.Button(aba, text="Abrir página do release",
+                                           command=lambda: webbrowser.open(self._url_release))
+
+    # ── verificar versao publicada ───────────────────────────────────────
+    def verificar_versao(self) -> None:
+        """Pergunta ao GitHub em segundo plano: a janela nao pode travar esperando a rede.
+
+        A thread da rede **nao toca em widget nenhum** (Tk nao e thread-safe): ela so guarda a
+        resposta em `self._versao_info`, e quem le e mostra e' a thread da interface, num poll
+        com `after()`. Sem isso, o resultado chegava e a tela continuava em "Consultando…".
+        """
+        self.btn_versao.configure(state="disabled")
+        self.btn_abrir_release.pack_forget()
+        self.lbl_versao.configure(text="Consultando o GitHub…", foreground=estilo.CINZA)
+        self._versao_info: object = "pendente"
+        threading.Thread(target=self._buscar_versao, daemon=True).start()
+        self._esperar_versao(0)
+
+    def _buscar_versao(self) -> None:
+        self._versao_info = atualizacao.buscar_ultima()
+
+    def _esperar_versao(self, tentativas: int) -> None:
+        """Poll na thread da interface (cada passo ~150 ms, teto de ~10 s)."""
+        try:
+            if not self.winfo_exists():
+                return
+        except Exception:
+            return
+        if self._versao_info == "pendente":
+            if tentativas >= _TENTATIVAS_VERSAO:
+                self._mostrar_versao(None)
+                return
+            self.after(150, lambda: self._esperar_versao(tentativas + 1))
+            return
+        self._mostrar_versao(self._versao_info)  # type: ignore[arg-type]
+
+    def _mostrar_versao(self, info: dict | None) -> None:
+        self.btn_versao.configure(state="normal")
+        if info is None:
+            self.lbl_versao.configure(
+                text="Não consegui verificar agora (sem internet?). O ditado não depende disso.",
+                foreground=estilo.CINZA)
+            return
+        if atualizacao.mais_nova(__version__, info["tag"]):
+            self._url_release = info["url"]
+            self.lbl_versao.configure(
+                text=f"Existe versão mais nova: {info['tag']} — a sua é {__version__}.",
+                foreground=estilo.LARANJA)
+            self.btn_abrir_release.pack(anchor="w", pady=(6, 0))
+        else:
+            self.lbl_versao.configure(text=f"Você está na versão mais nova ({__version__}).",
+                                      foreground=estilo.VERDE)
 
     # ── valores ──────────────────────────────────────────────────────────
     def carregar_dos_dados(self) -> None:

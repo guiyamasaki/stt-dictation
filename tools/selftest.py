@@ -7,6 +7,7 @@ Roda sem microfone e sem clicar em nada:
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import subprocess
 import sys
@@ -19,6 +20,7 @@ RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / "src"))
 
 from stt import (  # noqa: E402
+    atualizacao,
     audio,
     autostart,
     config,
@@ -524,6 +526,57 @@ def teste_autostart_estado() -> None:
     print(f"        comando que seria usado: {autostart._comando()}")
 
 
+def teste_atualizacao() -> None:
+    print("\n== versao publicada (GitHub)")
+    checar("2.3.2 e mais nova que 2.3.1", atualizacao.mais_nova("2.3.1", "v2.3.2"))
+    checar("versao igual nao oferece atualizacao", not atualizacao.mais_nova("2.3.2", "v2.3.2"))
+    checar("versao antiga nao 'atualiza'", not atualizacao.mais_nova("2.4.0", "v2.3.2"))
+    checar("2.10 e mais nova que 2.9 (comparacao numerica)",
+           atualizacao.mais_nova("2.9.0", "v2.10.0"))
+    checar("tag com sufixo (-beta) funciona", atualizacao.mais_nova("2.3.1", "v2.4.0-beta.1"))
+    checar("sem versao publicada nao atualiza", not atualizacao.mais_nova("2.3.1", None))
+    checar("versao ilegivel nao engana", not atualizacao.mais_nova("2.3.1", "abc"))
+    checar("tag vazia nao derruba", not atualizacao.mais_nova("2.3.1", ""))
+    checar("a consulta aponta para o repo certo",
+           "guiyamasaki/stt-dictation" in atualizacao.URL_API, atualizacao.URL_API)
+
+    class Resposta:
+        def __init__(self, corpo: bytes) -> None:
+            self._corpo = corpo
+
+        def read(self) -> bytes:
+            return self._corpo
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_: object) -> bool:
+            return False
+
+    def abrir_com(corpo: bytes):
+        def _abrir(_pedido, timeout=None):
+            return Resposta(corpo)
+        return _abrir
+
+    corpo = json.dumps({
+        "tag_name": "v2.4.0",
+        "name": "STT Dictation 2.4.0",
+        "html_url": "https://github.com/guiyamasaki/stt-dictation/releases/tag/v2.4.0",
+    }).encode()
+    info = atualizacao.buscar_ultima(abrir=abrir_com(corpo))
+    checar("le a tag do release", bool(info) and info["tag"] == "v2.4.0", str(info))
+    checar("le o link do release", bool(info) and info["url"].endswith("v2.4.0"),
+           str(info and info["url"]))
+
+    def sem_rede(_pedido, timeout=None):
+        raise OSError("sem rota para api.github.com")
+
+    checar("sem rede devolve None, nao levanta", atualizacao.buscar_ultima(abrir=sem_rede) is None)
+    checar("json sem tag devolve None", atualizacao.buscar_ultima(abrir=abrir_com(b"{}")) is None)
+    checar("corpo quebrado devolve None",
+           atualizacao.buscar_ultima(abrir=abrir_com(b"nao e json")) is None)
+
+
 def teste_historico() -> None:
     print("\n== historico ==")
     with tempfile.TemporaryDirectory() as td:
@@ -569,6 +622,7 @@ def main() -> int:
     teste_artefatos()
     teste_cota_groq()
     teste_metricas()
+    teste_atualizacao()
     teste_fallback_microfone()
     teste_cofre()
     teste_chave_instalada()
