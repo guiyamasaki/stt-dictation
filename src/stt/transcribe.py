@@ -6,6 +6,7 @@ import logging
 import re
 import threading
 import wave
+from datetime import UTC, datetime, timedelta
 
 import numpy as np
 
@@ -49,6 +50,106 @@ def _espera_sugerida(erro: Exception, tentativa: int) -> float:
     return float(min(2 ** tentativa, 20))
 
 
+class CotaEsgotada(Exception):
+    """A cota do provedor acabou: repetir dentro da mesma janela nao adianta.
+
+    Existe porque 429 nao quer dizer uma coisa so. Estourar o limite POR MINUTO se
+    resolve esperando alguns segundos; estourar a cota DO DIA nao — e o app precisa
+    dizer isso ao usuario em vez de repetir quatro vezes e mostrar "tente de novo em
+    alguns segundos", que nunca vai funcionar.
+    """
+
+    def __init__(self, mensagem: str, volta_em_s: float | None = None):
+        super().__init__(mensagem)
+        self.mensagem = mensagem
+        self.volta_em_s = volta_em_s
+        # mesma forma de erro de API (o resto do app le status_code)
+        self.status_code = 429
+
+
+# "2m59.56s", "1h2m3s", "7.66s" — o formato que a Groq usa nos cabecalhos de reset
+_DURACAO = re.compile(r"(\d+(?:\.\d+)?)\s*([dhms])")
+_UNIDADES = {"d": 86400.0, "h": 3600.0, "m": 60.0, "s": 1.0}
+
+# Sinais de cota do DIA (pedidos ou audio) — o que nao volta em segundos.
+_MARCA_DIA = ("per day", "daily", "por dia", "audio seconds per day")
+# Sinais de cota de AUDIO POR HORA (volta dentro da hora).
+_MARCA_HORA_AUDIO = ("audio seconds per hour", "por hora", "per hour")
+# Siglas das colunas (RPD = pedidos/dia, ASD = audio/dia, ASH = audio/hora).
+_SIGLA_DIA = re.compile(r"\b(rpd|asd)\b")
+_SIGLA_HORA = re.compile(r"\bash\b")
+
+
+def _segundos(texto: str) -> float | None:
+    """Converte a duracao do cabecalho em segundos. None se nao der para ler."""
+    if not texto:
+        return None
+    total = 0.0
+    achou = False
+    for valor, unidade in _DURACAO.findall(str(texto).lower()):
+        achou = True
+        total += float(valor) * _UNIDADES[unidade]
+    return total if achou else None
+
+
+def _texto_do_erro(erro: Exception) -> str:
+    """Junta tudo que o erro traz em texto, para procurar a causa da recusa."""
+    partes = [str(erro), str(getattr(erro, "body", "") or ""), str(getattr(erro, "message", "") or "")]
+    resposta = getattr(erro, "response", None)
+    if resposta is not None:
+        partes.append(str(getattr(resposta, "text", "") or "")[:2000])
+    return " ".join(partes).lower()
+
+
+def _cabecalhos(erro: Exception) -> dict:
+    resposta = getattr(erro, "response", None)
+    return dict(getattr(resposta, "headers", None) or {})
+
+
+def _cota_esgotada(erro: Exception) -> tuple[str, float | None] | None:
+    """Classifica o 429. Devolve ('dia'|'hora', segundos ate voltar) ou None.
+
+    None = limite por minuto (ou indeterminado): vale a pena esperar e repetir.
+    """
+    cabecalhos = {k.lower(): v for k, v in _cabecalhos(erro).items()}
+    texto = _texto_do_erro(erro)
+    reset = _segundos(cabecalhos.get("x-ratelimit-reset-requests", ""))
+    if reset is None:
+        # a mensagem costuma dizer "Please try again in 12m34.5s"
+        achado = re.search(r"try again in ([0-9dhms.\s]+)", texto)
+        if achado:
+            reset = _segundos(achado.group(1))
+
+    if any(m in texto for m in _MARCA_HORA_AUDIO) or _SIGLA_HORA.search(texto):
+        return "hora", reset
+    if any(m in texto for m in _MARCA_DIA) or _SIGLA_DIA.search(texto):
+        return "dia", reset
+    # Sem texto util: zero pedidos restantes e reset longo = cota do dia estourada.
+    restantes = str(cabecalhos.get("x-ratelimit-remaining-requests", "")).strip()
+    if restantes == "0" and (reset or 0) > 300:
+        return "dia", reset
+    return None
+
+
+def _hora_de_volta(volta_em_s: float | None) -> str:
+    """Hora local (HH:MM) em que a cota volta. Sem informacao, meia-noite UTC."""
+    agora = datetime.now(UTC)
+    if volta_em_s is None:
+        alvo = (agora + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    else:
+        alvo = agora + timedelta(seconds=volta_em_s)
+    return alvo.astimezone().strftime("%H:%M")
+
+
+def _mensagem_cota(tipo: str, volta_em_s: float | None) -> str:
+    hora = _hora_de_volta(volta_em_s)
+    if tipo == "hora":
+        return (f"A Groq limita 30 minutos de áudio por hora no plano gratuito. "
+                f"Tente de novo por volta das {hora}.")
+    return (f"A cota da Groq acabou por hoje: o plano gratuito dá 100 ditados e 2 horas de áudio "
+            f"por dia. Ela volta por volta das {hora}.")
+
+
 def transcrever(
     pcm: np.ndarray,
     cfg: cfg_mod.Config,
@@ -84,6 +185,13 @@ def transcrever(
             ultimo_erro = e
             status = getattr(e, "status_code", None)
             if status == 429:
+                # Nem todo 429 e' passageiro: cota do dia estourada nao volta em segundos.
+                esgotada = _cota_esgotada(e)
+                if esgotada is not None:
+                    tipo, volta_em_s = esgotada
+                    log.warning("cota da Groq esgotada (%s), volta em %s",
+                                tipo, f"{volta_em_s:.0f}s" if volta_em_s else "?")
+                    raise CotaEsgotada(_mensagem_cota(tipo, volta_em_s), volta_em_s) from e
                 espera = _espera_sugerida(e, tentativa)
                 log.warning("limite de requisicoes, aguardando %.1fs", espera)
                 if cancelar is not None and cancelar.wait(espera):
@@ -213,6 +321,8 @@ def aplicar_correcoes(texto: str, correcoes: str) -> tuple[str, int]:
 
 def explicar_erro(erro: Exception) -> str:
     """Traduz a falha para uma frase que o usuario entende."""
+    if isinstance(erro, CotaEsgotada):
+        return erro.mensagem
     status = getattr(erro, "status_code", None)
     if status in (401, 403):
         return "A chave da Groq foi recusada. Confira a chave nas configurações."

@@ -149,6 +149,9 @@ docs/               documento do produto, plano e acompanhamento (00-STATUS.md)
 - Programas rodando como **administrador** recusam texto vindo de um app não elevado.
 - O Windows mostrará **"Windows protegeu seu PC"** na primeira execução (sem assinatura digital).
 - Precisa de **internet** para transcrever.
+- **Plano gratuito da Groq** (desde 14/12/2026): **100 ditados por dia** e **2 horas de áudio por dia**
+  (antes eram 2.000 pedidos e 8 horas). Os limites são por **conta**, não por chave — uma segunda chave
+  na mesma conta não aumenta nada. Quando a cota do dia acaba, o app avisa a hora em que ela volta.
 - **O microfone do headset Bluetooth pode travar sozinho** e você continua ouvindo áudio
   normalmente: a saída de som (A2DP) e o microfone (Hands-Free) são caminhos separados. O sintoma é o
   app abrir o microfone e receber silêncio absoluto. **Solução: desligar e ligar o headset.** O app

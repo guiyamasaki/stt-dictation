@@ -288,3 +288,43 @@ Depois da E3: **E4** (empacotamento automático) e **E5/E6** (instalador e teste
    gerar chave nova no console da Groq → colocar nos dois apps (a janela cifra) → conferir que dita →
    **só então** revogar a antiga e apagar a pasta velha.
 6. ~~**Git privado**~~ **FEITO na E7** — repositório privado no ar com 37 arquivos.
+
+## Cota da Groq — o limite novo de 14/12/2026 (branch `fix/cota-diaria-groq`)
+
+**O que a Groq anunciou** (email de 01/12/2026, "GroqCloud rate limit update effective December 14",
+vale a partir de **14/12/2026**), para o plano gratuito:
+
+| | antes | a partir de 14/12 |
+|---|---|---|
+| Pedidos por minuto | 20 (Whisper) | **10** |
+| Pedidos por dia | 2.000 (Whisper) | **100** |
+| Áudio por hora | 2 h | **30 min** |
+| Áudio por dia | 8 h | **2 h** |
+
+E vale **por organização**, não por chave: duas chaves na mesma conta somam o mesmo teto.
+
+**O que isso significa na prática para este app** (1 pedido por ditado):
+
+- **100 ditados por dia** é o teto que aperta — um dia de uso intenso chega perto; um dia normal, não.
+- **2 h de áudio por dia** é folgado (seriam ~720 ditados de 10 s).
+- **10 pedidos por minuto** não aperta: ditado é uma coisa de cada vez, com segundos de intervalo.
+
+**Defeito corrigido** (não é o limite, é o que o app fazia com ele): qualquer 429 caía no mesmo
+caminho — 4 tentativas com espera de 2 + 4 + 8 s e, no fim, a mensagem *"A Groq recusou por excesso de
+pedidos. Tente de novo em alguns segundos."* Quando a cota é **do dia**, "alguns segundos" nunca
+resolve: a cota só volta à meia-noite UTC. O usuário ficava sem ditado e sem saber por quê.
+
+**O que foi feito** no `transcribe.py`:
+
+1. `CotaEsgotada` — exceção própria para "não adianta repetir". `explicar_erro()` devolve a frase dela
+   direto, com a **hora local** em que a cota volta.
+2. `_cota_esgotada()` classifica o 429 em **dia** (RPD/ASD, `per day`, `daily`), **áudio por hora**
+   (ASH) ou **passageiro** (RPM) — lendo o corpo do erro e os cabeçalhos
+   `x-ratelimit-remaining-requests` / `x-ratelimit-reset-requests` (formato `2m59.56s`).
+3. Cota do dia/hora levanta **na primeira tentativa**: não gasta as 4 nem os 14 s de espera.
+
+**Verificado** com 10 checagens novas no `tools/selftest.py` (`teste_cota_groq`), incluindo o caminho
+real de `transcrever()` com cliente falso: **1 tentativa, não 4**. Ruff limpo nos dois arquivos.
+
+**O que ainda não existe** (decisão pendente): fallback para quando a cota acaba — modelo local
+(faster-whisper) ou outro provedor. Opções e custos medidos no comentário do Discord de 04/12.

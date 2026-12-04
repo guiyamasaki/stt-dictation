@@ -33,6 +33,25 @@ from stt import (  # noqa: E402
 FALHAS: list[str] = []
 
 
+class _Resposta:
+    """Imita o `response` do SDK: texto do corpo e cabecalhos."""
+
+    def __init__(self, texto: str, cabecalhos: dict | None = None):
+        self.text = texto
+        self.headers = dict(cabecalhos or {})
+
+
+class _ErroAPI(Exception):
+    """Imita o APIStatusError da Groq (status, corpo e `response`)."""
+
+    def __init__(self, corpo: str, cabecalhos: dict | None = None):
+        super().__init__(corpo)
+        self.status_code = 429
+        self.body = corpo
+        self.message = corpo
+        self.response = _Resposta(corpo, cabecalhos)
+
+
 def checar(nome: str, condicao: bool, detalhe: str = "") -> None:
     marca = "OK  " if condicao else "FALHA"
     print(f"[{marca}] {nome}" + (f" — {detalhe}" if detalhe else ""))
@@ -209,6 +228,96 @@ def teste_artefatos() -> None:
     checar("texto vazio continua vazio", saida == "")
 
 
+def teste_cota_groq() -> None:
+    """429 por minuto x 429 por dia: so o primeiro merece nova tentativa.
+
+    Desde 14/12/2026 o plano gratuito da Groq da 100 pedidos por dia (era 2.000) e
+    2 horas de audio por dia. Estourar isso e' definitivo ate a cota voltar — o app
+    gastava as 4 tentativas com espera de 2+4+8 s e avisava "tente de novo em alguns
+    segundos", que nunca ia funcionar.
+    """
+    print("\n== limite da Groq: por minuto x cota do dia")
+
+    por_minuto = _ErroAPI(
+        "Rate limit reached for whisper-large-v3-turbo in organization org_x on requests per "
+        "minute (RPM): Limit 10, Used 10, Requested 1.",
+        {"retry-after": "2"},
+    )
+    checar("limite por minuto continua passageiro",
+           transcribe._cota_esgotada(por_minuto) is None)
+
+    por_dia = _ErroAPI(
+        "Rate limit reached for whisper-large-v3-turbo in organization org_x on requests per day "
+        "(RPD): Limit 100, Used 100, Requested 1. Please try again in 2h13m20s.",
+    )
+    achado = transcribe._cota_esgotada(por_dia)
+    checar("cota do dia e' reconhecida", achado is not None)
+    if achado is not None:
+        tipo, volta = achado
+        checar("tipo do limite e' 'dia'", tipo == "dia", tipo)
+        checar("hora da volta sai da mensagem",
+               volta is not None and abs(volta - 8000) < 1, f"{volta}s")
+
+    audio_hora = _ErroAPI(
+        "Rate limit reached for whisper-large-v3-turbo on audio seconds per hour (ASH): "
+        "Limit 1800, Used 1800, Requested 12.",
+    )
+    achado = transcribe._cota_esgotada(audio_hora)
+    checar("limite de audio por hora e' reconhecido",
+           achado is not None and achado[0] == "hora")
+
+    so_cabecalho = _ErroAPI("429 too many requests", {
+        "x-ratelimit-remaining-requests": "0",
+        "x-ratelimit-reset-requests": "5h58m12.4s",
+    })
+    achado = transcribe._cota_esgotada(so_cabecalho)
+    checar("cabecalho de cota zerada e' reconhecido",
+           achado is not None and achado[0] == "dia",
+           f"-> {achado}")
+    checar("reset do cabecalho vira segundos",
+           abs((transcribe._segundos("2m59.56s") or 0) - 179.56) < 0.01)
+
+    aviso = transcribe.explicar_erro(transcribe.CotaEsgotada(
+        transcribe._mensagem_cota("dia", 3600)))
+    checar("aviso diz que a cota e' do dia e quando volta",
+           "100 ditados" in aviso and "volta" in aviso, f"-> {aviso!r}")
+    aviso = transcribe.explicar_erro(transcribe.CotaEsgotada(
+        transcribe._mensagem_cota("hora", 900)))
+    checar("aviso do audio por hora fala dos 30 minutos",
+           "30 minutos" in aviso, f"-> {aviso!r}")
+
+    # Comportamento real: cota do dia tem que levantar de primeira, sem repetir.
+    import numpy as np
+
+    tentativas = {"n": 0}
+
+    class _Transcricoes:
+        @staticmethod
+        def create(**_kwargs):
+            tentativas["n"] += 1
+            raise por_dia
+
+    class _Audio:
+        transcriptions = _Transcricoes()
+
+    class _ClienteFalso:
+        audio = _Audio()
+
+    original = transcribe._cliente
+    transcribe._cliente = lambda _chave: _ClienteFalso()
+    try:
+        elevou = False
+        try:
+            transcribe.transcrever(np.zeros(1600, dtype=np.float32), config.Config(),
+                                   "chave-de-teste")
+        except transcribe.CotaEsgotada:
+            elevou = True
+        checar("cota do dia levanta de primeira (sem 4 tentativas)",
+               elevou and tentativas["n"] == 1, f"tentativas={tentativas['n']}")
+    finally:
+        transcribe._cliente = original
+
+
 def teste_fallback_microfone() -> None:
     """Headset desligado: a cadeia tem que cair para o microfone do notebook."""
     print("\n== cadeia de microfones (headset desligado)")
@@ -358,6 +467,7 @@ def main() -> int:
     teste_cache_microfone()
     teste_vad()
     teste_artefatos()
+    teste_cota_groq()
     teste_fallback_microfone()
     teste_cofre()
     teste_chave_instalada()
