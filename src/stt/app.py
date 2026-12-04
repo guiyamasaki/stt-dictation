@@ -48,7 +48,9 @@ except Exception as _e:   # sem interface o app continua funcionando como bandej
 IDLE, GRAVANDO, PROCESSANDO = "idle", "gravando", "processando"
 
 # --- interface ligada ao app ---
-CHAVE_ANTIGA = Path(r"C:\Users\gui_y\STTDictation\groq_key.txt")
+# Pasta da versao 1 (que guardava a chave em texto puro). Fica no perfil do usuario
+# que roda o app — nao no do autor do programa.
+CHAVE_ANTIGA = Path.home() / "STTDictation" / "groq_key.txt"
 
 
 def migrar_chave_antiga() -> bool:

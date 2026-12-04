@@ -8,11 +8,11 @@
 | 1 | **Documento** | ✅ **concluído** | Está escrito o que o app é, o que faz, o que não faz, e as decisões com o porquê. Nome mantido: **STT Dictation** |
 | 2 | **Plano** | ✅ **concluído e executado** | Estava escrito como se executa: arquitetura, etapas, riscos, testes e critérios de aceite. Executado até o fim |
 | 3 | **Código** | ✅ **concluída** — E1 revertida · E2, E3, E4, E5, E7 e E8 concluídas | Implementado e testado no ambiente de desenvolvimento |
-| 4 | **Produção** | ✅ **concluída** — versão **2.3.1** buildada e instalada no PC (04/12/2026) | `.exe`, instalador, pacote portátil, Releases e aviso sobre a v1. Falta só a E6: o teste no notebook |
+| 4 | **Produção** | ✅ **concluída** — versão **2.3.2** buildada e instalada no PC (04/12/2026) | `.exe`, instalador, pacote portátil, Releases e aviso sobre a v1. Falta só a E6: o teste no notebook |
 
 ## Por onde começar (quem pega o trabalho agora)
 
-**Estado**: `main` = **2.3.1**, buildada e instalada no PC principal em 04/12/2026, e `origin/main` igual ao
+**Estado**: `main` = **2.3.2**, buildada e instalada no PC principal em 04/12/2026, e `origin/main` igual ao
 local — não há nada pendente de commit.
 
 **As três últimas mudanças** (cada uma com seção própria mais abaixo): a cota nova da Groq
@@ -22,7 +22,7 @@ antes delas, o VAD contra crédito de legenda e a cadeia de microfones (2.3.0).
 **Ordem de leitura para continuar:**
 
 1. este arquivo, até a seção **Próximos passos** (no fim) — é lá que está a decisão em aberto;
-2. `docs/notas-versao-2.3.1.md` — o que entrou e por quê;
+2. `docs/notas-versao-2.3.2.md` (correção do caminho da v1) e `docs/notas-versao-2.3.1.md`;
 3. `src/stt/transcribe.py`: `CotaEsgotada`, `_cota_esgotada()`, e o parâmetro `ao_enviar` do `transcrever()`;
 4. `src/stt/metricas.py`: `registrar()`, `resumo()`, `texto()`;
 5. `docs/02-plano.md` — arquitetura original, se precisar do desenho geral.
@@ -71,7 +71,7 @@ chegar, o código é ajustado ao plano, e só então vem a produção.
 
 ## O que já existe hoje (no PC principal)
 
-**Desde 04/12/2026:** a versão **instalada 2.3.1** é a que roda — em
+**Desde 04/12/2026:** a versão **instalada 2.3.2** é a que roda — em
 `%LOCALAPPDATA%\Programs\STTDictation`, com atalhos na Área de Trabalho e no menu Iniciar, e
 autostart ligado apontando para o executável instalado. O projeto em `C:\Users\<usuario>\stt-dictation`
 continua sendo o ambiente de **desenvolvimento** (é de lá que saem as próximas versões).
@@ -480,6 +480,24 @@ O `.exe` não é gerado fora do Windows (PyInstaller não cross-compila): a buil
 máquina. Depois da build o instalador local foi rodado **de novo**, então o que roda no PC é byte a
 byte o que está no release.
 
+## Release v2.3.2 (04/12/2026)
+
+Versão de correção, saiu junto com a preparação para o repositório público.
+
+| artefato | tamanho | SHA256 |
+|---|---|---|
+| `STT-Dictation-Setup-2.3.2.exe` | 27,2 MB | `16595735b307d0c6cc7e46a6e7d95726c6dd9a166bc8867ddd7563894dbf9911` |
+| `STT-Dictation-portatil-2.3.2.zip` | 37,2 MB | `d3abbe7d7b37b4a609b5afee28c1238a8118bb6a2991cc79e49c7439f2470a5b` |
+| `dist\STTDictation\STTDictation.exe` | 83 MB (pasta) | `69711b0ef73f86df421c43906964ea8856c136112e0335b87f9d11fca4bed640` |
+
+O que mudou: `CHAVE_ANTIGA` deixou de ser um caminho fixo do autor e virou
+`Path.home() / "STTDictation" / "groq_key.txt"` — a importação da chave da v1 passa a funcionar no
+perfil de qualquer usuário, e o nome de usuário sai do código-fonte. Detalhes em
+`docs/notas-versao-2.3.2.md`. Nada muda na interface.
+
+Nesta mesma leva entraram: `LICENSE` (MIT), `.gitignore` reescrito, seção de segurança no README e o
+histórico reescrito (uma identidade só, sem e-mail pessoal).
+
 ## Revisão de segurança antes de abrir o repositório (04/12/2026)
 
 Auditoria feita com o alvo "vai virar público", não "está funcionando".
@@ -504,12 +522,12 @@ Auditoria feita com o alvo "vai virar público", não "está funcionando".
 
 | # | achado | risco | opções |
 |---|---|---|---|
-| 1 | e-mail pessoal (o `@outlook.com` do autor) nos commits iniciais | fica público no GitHub para sempre | (a) reescrever o histórico normalizando para o `noreply` — muda todos os SHAs e a tag `v2.3.1` precisa ser refeita; (b) aceitar |
-| 2 | `C:\Users\gui_y\…` e o nome da máquina nos docs | revela usuário e máquina | **feito**: docs mascarados para `C:\Users\<usuario>` e "PC principal" |
+| 1 | e-mail pessoal (o `@outlook.com` do autor) nos commits iniciais | ficaria público no GitHub para sempre | **feito**: histórico reescrito — 32 commits com uma única identidade (`40041158+guiyamasaki@users.noreply.github.com`); as tags foram recriadas e os dois branches antigos apagados (ainda carregavam o e-mail) |
+| 2 | caminho do usuário e nome da máquina nos docs | revela usuário e máquina | **feito**: docs mascarados para `C:\Users\<usuario>` e "PC principal" |
 | 3 | não existe `LICENSE` | sem licença, o padrão é "todos os direitos reservados" — ninguém pode usar legalmente | MIT (recomendado) ou outra |
 | 4 | nome "Guilherme Yamasaki" no instalador e nos docs | identidade pública — é o autor, provavelmente desejado | manter / trocar por "o autor" |
-| 5 | **código**: `app.py` e `selftest.py` apontam para `C:\Users\gui_y\STTDictation\groq_key.txt` | vaza o usuário **e** o caminho só funcionava na máquina do autor | trocar por `Path.home() / "STTDictation" / "groq_key.txt"` — exige versão nova (2.3.2) |
-| 6 | mensagens de commit antigas citam `C:\Users\gui_y\…` e "DigiAge" | só sai com rewrite | junto da decisão 1 |
+| 5 | **código**: `app.py` e `selftest.py` apontavam para a pasta da v1 dentro do perfil do autor (caminho absoluto com o nome de usuário) | vazava o usuário **e** o caminho só funcionava na máquina do autor | **feito na 2.3.2**: `Path.home() / "STTDictation" / "groq_key.txt"` |
+| 6 | mensagens de commit antigas citavam o caminho do autor e o nome da máquina | só sairia com rewrite | **feito**: mensagens filtradas no rewrite (o termo "DigiAge" ficou — é o exemplo real da feature de vocabulário e aparece em `config.py` e nas notas) |
 | 7 | corpos dos releases v2.2.0 (cita "DigiAge") e v2.3.0 ("máquina do Guilherme") | repositório público publica o release também | `gh release edit` — não precisa de rewrite |
 
 **O que já está limpo por construção**

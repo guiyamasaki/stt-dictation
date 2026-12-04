@@ -465,7 +465,7 @@ def teste_cofre() -> None:
 
 def teste_chave_instalada() -> None:
     print("\n== chave que ja esta na maquina ==")
-    antiga = Path(r"C:\Users\gui_y\STTDictation\groq_key.txt")
+    antiga = Path.home() / "STTDictation" / "groq_key.txt"
     if not antiga.exists():
         # A pasta da v1 foi apagada de proposito (limpeza de seguranca: a chave estava em
         # texto puro). Sem chave antiga, o que tem que valer e' a do Cofre do Windows.
@@ -549,7 +549,7 @@ def teste_transcricao(caminho_wav: Path) -> None:
     cfg = config.Config()
     chave = secrets_store.ler_chave()
     if not chave:
-        antiga = Path(r"C:\Users\gui_y\STTDictation\groq_key.txt")
+        antiga = Path.home() / "STTDictation" / "groq_key.txt"
         chave = antiga.read_text().strip() if antiga.exists() else ""
     texto = transcribe.transcrever(dados, cfg, chave)
     checar("transcreveu algo", bool(texto), f'"{texto}"')

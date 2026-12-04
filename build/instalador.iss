@@ -5,7 +5,7 @@
 ; ============================================================
 
 #define MeuNome "STT Dictation"
-#define MinhaVersao "2.3.1"
+#define MinhaVersao "2.3.2"
 #define MeuExe "STTDictation.exe"
 
 [Setup]
@@ -31,7 +31,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 CloseApplications=yes
 RestartApplications=no
 AppMutex=Local\STTDictation_instancia_unica
-VersionInfoVersion=2.3.1.0
+VersionInfoVersion=2.3.2.0
 VersionInfoProductName={#MeuNome}
 VersionInfoDescription=Instalador do {#MeuNome}
 VersionInfoCompany=Guilherme Yamasaki
